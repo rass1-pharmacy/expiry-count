@@ -492,13 +492,20 @@ async function onDate(file) {
 
 /* ---------- list ---------- */
 const SRC = {gs1: 'Box code', ocr: 'Photo', manual: 'Manual', '': 'Manual'};
-$('add').onclick = () => {
+let adding = false;
+$('add').onclick = async () => {
   const ym = curYM(); const n = Math.max(1, Math.round(+$('qty').value || 1));
-  if (!cur || ym === null) return;
+  if (!cur || ym === null || adding) return;
   const name = cur.unknown ? ($('unkName').value.trim() || 'Not found') : cur.name;
   const sn = cur.serial ? cur.code + '|' + cur.serial : '';
   if (sn && state.rows.some(r => (r.sn || []).includes(sn))) { st('aSt', 'This exact box is already counted.', 'err'); return; }
   let r = state.rows.find(x => x.ref === cur.ref && x.ym === ym);
+  if (r && !sn) {
+    adding = true;
+    const ok = await ask(name + ' (' + ymText(ym) + ') is already counted: ' + r.qty + (r.qty === 1 ? ' box' : ' boxes') + '. Add ' + n + ' more?', 'Add ' + n);
+    adding = false;
+    if (!ok) { st('aSt', 'Not added. The count stays at ' + r.qty + '.'); return; }
+  }
   if (r) { r.qty += n; if (!r.src.includes(dateSrc || 'manual')) r.src += ',' + (dateSrc || 'manual'); r.t = Date.now(); }
   else { r = {id: nextId++, ref: cur.ref, name, ym, qty: n, src: dateSrc || 'manual', sn: [], t: Date.now(), t0: Date.now()}; state.rows.push(r); }
   if (sn) r.sn.push(sn);

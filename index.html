@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Expiry count</title>
+<meta name="description" content="Expiry date count tool">
+<meta name="robots" content="noindex,nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b1020,#e8ecff);--mut:light-dark(#4a5272,#9aa3c7);--pan:light-dark(#eef2ff,#141a2e);--line:light-dark(#d5dcf5,#27304d);--blue:#1240e0;--blue2:light-dark(#1240e0,#6f8dff);--red:light-dark(#c4261b,#ff7a70);--ok:light-dark(#0b7a3b,#5fd98f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--blue2);outline-offset:2px}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--blue);color:#fff;padding:18px 16px 16px}
+header .in{max-width:640px;margin:auto;display:flex;gap:12px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap}
+h1{margin:0;font-size:32px;line-height:1.05;font-weight:600}
+header p{margin:6px 0 0;opacity:.85;font-size:14px}
+.tot{text-align:right;margin-inline-start:auto;font-size:14px;line-height:1.3}.tot b{display:block;font-size:28px;font-weight:600}
+</style>
+<header><div class="in"><div><h1>Expiry count</h1><p>RASS1 · Photo the barcode, then the expiry date</p></div><div class="tot"><b id="tBox">0</b>boxes in <span id="tItems">0</span> items</div></div></header>
+
+<style>
+main{max-width:640px;margin:auto;padding:12px 16px 40px;display:grid;gap:14px}
+section{background:var(--pan);border-radius:14px;padding:14px}
+h2{margin:0 0 10px;font-size:18px;font-weight:600;display:flex;gap:8px;align-items:center}
+h2 i{font-style:normal;background:var(--blue);color:#fff;border-radius:50%;width:26px;height:26px;display:grid;place-items:center;font-size:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:600;cursor:pointer;flex:1 1 140px;text-align:center}
+.btn.p{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.btn.s{flex:0 0 auto;min-height:44px;font-weight:400}
+input[type=text],input[type=number],select{width:100%;min-height:48px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
+.st{font-size:14px;color:var(--mut);margin:8px 0 0;min-height:1.3em}
+.st.err{color:var(--red)}.st.ok{color:var(--ok)}
+.res{display:grid;gap:4px;margin-top:6px;max-height:260px;overflow:auto}
+.res button{all:unset;cursor:pointer;padding:10px;border-radius:8px;background:var(--bg);font-size:14px;direction:ltr;text-align:left}
+.res button small{color:var(--mut);display:block}
+.sel{margin-top:10px;padding:12px;border-radius:10px;background:var(--bg);border:2px solid var(--blue2)}
+.sel b{display:block;direction:ltr;text-align:left;font-weight:600}
+.sel small{color:var(--mut);direction:ltr;display:block;text-align:left}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:10px}
+label.l{font-size:13px;color:var(--mut);display:block;margin-bottom:2px}
+.chk{display:flex;gap:8px;align-items:center;margin-top:10px;min-height:44px}
+.chk input{width:22px;height:22px}
+.qty{display:flex;gap:6px;align-items:center;margin-top:10px}
+.qty input{text-align:center;max-width:90px}
+.read{margin-top:10px;font-size:28px;font-weight:600;direction:ltr;text-align:center}
+.raw{font-size:12px;color:var(--mut);direction:ltr;text-align:left;word-break:break-word}
+</style>
+<main>
+<section id="s1">
+<h2><i>1</i>Item</h2>
+<div class="row">
+<label class="btn p" for="camB">Photo barcode</label><input id="camB" type="file" accept="image/*" capture="environment">
+<label class="btn" for="galB">From photos</label><input id="galB" type="file" accept="image/*">
+</div>
+<p class="st" id="bSt">Loading item list…</p>
+<label class="l" for="q">Or type the barcode, item code or part of the name</label>
+<input id="q" type="text" inputmode="search" autocomplete="off" dir="ltr">
+<div class="res" id="res"></div>
+<div class="sel hide" id="sel"><b id="selName"></b><small id="selCode"></small>
+<div id="unk" class="hide"><label class="l" for="unkName">Not in the item list. Type its name (optional)</label><input id="unkName" type="text" dir="ltr"></div></div>
+</section>
+
+<section id="s2">
+<h2><i>2</i>Expiry date</h2>
+<div class="row">
+<label class="btn p" for="camD">Photo date</label><input id="camD" type="file" accept="image/*" capture="environment">
+<label class="btn" for="galD">From photos</label><input id="galD" type="file" accept="image/*">
+</div>
+<p class="st" id="dSt">Get close so the date fills the photo, in good light.</p>
+<div class="read hide" id="read"></div><div class="raw" id="raw"></div>
+<div class="grid2">
+<div><label class="l" for="mm">Month</label><select id="mm"></select></div>
+<div><label class="l" for="yy">Year</label><select id="yy"></select></div>
+</div>
+<label class="chk"><input type="checkbox" id="nod">No expiry date on the box</label>
+<div class="qty"><label class="l" for="qty" style="margin:0 6px 0 0">Qty</label><button class="btn s" id="qm" type="button" aria-label="Decrease">−</button><input id="qty" type="number" min="1" value="1" inputmode="numeric"><button class="btn s" id="qp" type="button" aria-label="Increase">+</button></div>
+<div class="row" style="margin-top:12px"><button class="btn p" id="add" type="button" disabled>Add to count</button></div>
+<p class="st" id="aSt"></p>
+</section>
+
+<style>
+.list{display:grid;gap:6px}
+.it{background:var(--bg);border-radius:10px;padding:10px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center}
+.it .n{direction:ltr;text-align:left;font-size:14px;font-weight:600;line-height:1.3}
+.it .m{direction:ltr;text-align:left;font-size:13px;color:var(--mut)}
+.it .m em{font-style:normal;color:var(--ink);font-weight:600}
+.tag{font-size:11px;border:1px solid var(--line);border-radius:20px;padding:1px 8px;margin-inline-start:6px;color:var(--mut)}
+.it .c{display:flex;gap:4px;align-items:center;grid-row:span 2}
+.it .c button{min-width:44px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--pan);cursor:pointer}
+.it .c span{min-width:28px;text-align:center;font-weight:600}
+.it .del{grid-column:1/-1;justify-self:start;font-size:13px;color:var(--red);background:none;border:0;padding:6px 0;min-height:32px;cursor:pointer}
+.empty{color:var(--mut);font-size:14px;text-align:center;padding:16px}
+.dlg{position:fixed;inset:0;background:rgb(0 0 0/.45);display:grid;place-items:center;padding:16px;z-index:9}
+.dlg div{background:var(--bg);border-radius:14px;padding:18px;max-width:360px;width:100%}
+.dlg p{margin:0 0 14px}
+textarea{width:100%;height:160px;font:13px/1.4 ui-monospace,monospace;direction:ltr;border:1px solid var(--line);border-radius:8px;background:var(--pan);color:var(--ink)}
+.toast{position:fixed;bottom:16px;left:16px;right:16px;max-width:600px;margin:auto;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:10px;font-size:14px;z-index:10}
+</style>
+<section id="s3">
+<h2><i>3</i>Count list</h2>
+<div class="row" style="margin-bottom:10px">
+<button class="btn p" id="send" type="button">Send to PC</button>
+<button class="btn s" id="clr" type="button">Clear all</button>
+</div>
+<p class="st" id="xSt"></p>
+<div class="list" id="list"><p class="empty">No boxes yet.</p></div>
+</section>
+</main>
+<div class="dlg hide" id="dlg"><div><p id="dlgT"></p><textarea id="dlgX" class="hide" readonly></textarea><div class="row"><button class="btn p" id="dlgY" type="button">Yes</button><button class="btn" id="dlgN" type="button">Cancel</button></div></div></div>
+<style>
+.tx{position:fixed;inset:0;background:#fff;color:#0b1020;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;text-align:center}
+.tx canvas{width:min(86vw,62vh);height:auto;image-rendering:pixelated;background:#fff}
+.tx h3{margin:0;font-size:22px}
+.tx p{margin:0;color:#4a5272;font-size:15px;max-width:420px}
+.tx .row{width:100%;max-width:420px}
+.tx .btn{background:#fff;color:#0b1020}
+.tx .btn.p{background:#1240e0;color:#fff}
+</style>
+<div class="tx hide" id="tx" role="dialog" aria-label="Send to PC">
+<h3 id="txT">Code 1 of 1</h3>
+<canvas id="txC"></canvas>
+<p id="txP">Turn your screen brightness up, then scan this code with the pharmacy scanner.</p>
+<div class="row"><button class="btn" id="txPrev" type="button">Back</button><button class="btn p" id="txNext" type="button">Next code</button></div>
+<div class="row"><button class="btn s" id="txClose" type="button">Close</button></div>
+</div>
+<div class="toast hide" id="toast" role="status"></div>
+
+<script src="parse.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bwip-js@4.5.1/dist/bwip-js-min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const KEY = 'expscan.v1';
+const now = new Date();
+const Y = now.getFullYear();
+let ITEMS = null, KEYS = null;
+let state = {rows: []};
+let cur = null; // {ref,name,code,unknown,serial,lot}
+let dateSrc = '';
+let nextId = 1;
+
+/* ---------- storage ---------- */
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+}
+function load(data) {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+  if (!s && data && data.rows) s = data;
+  if (s && Array.isArray(s.rows)) state = s;
+  nextId = state.rows.reduce((a, r) => Math.max(a, r.id || 0), 0) + 1;
+}
+
+/* ---------- ui helpers ---------- */
+let tt;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.remove('hide'); clearTimeout(tt); tt = setTimeout(() => t.classList.add('hide'), 2600); }
+function st(id, msg, cls) { const e = $(id); e.textContent = msg || ''; e.className = 'st' + (cls ? ' ' + cls : ''); }
+function ask(text, okText, extra) {
+  return new Promise(res => {
+    $('dlgT').textContent = text; $('dlgY').textContent = okText || 'Yes';
+    const x = $('dlgX'); if (extra != null) { x.value = extra; x.classList.remove('hide'); } else x.classList.add('hide');
+    $('dlg').classList.remove('hide');
+    if (extra != null) setTimeout(() => { x.focus(); x.select(); }, 50);
+    const done = v => { $('dlg').classList.add('hide'); $('dlgY').onclick = $('dlgN').onclick = null; res(v); };
+    $('dlgY').onclick = () => done(true); $('dlgN').onclick = () => done(false);
+  });
+}
+const pad = n => String(n).padStart(2, '0');
+const ymText = ym => ym ? ym.slice(5, 7) + '/' + ym.slice(0, 4) : 'No date';
+
+/* ---------- date selects ---------- */
+$('mm').innerHTML = '<option value="">—</option>' + Array.from({length: 12}, (_, i) => `<option value="${pad(i + 1)}">${pad(i + 1)}</option>`).join('');
+$('yy').innerHTML = '<option value="">—</option>' + Array.from({length: 11}, (_, i) => `<option value="${Y - 2 + i}">${Y - 2 + i}</option>`).join('');
+function setDate(m, y, src) {
+  $('mm').value = m ? pad(m) : ''; $('yy').value = y ? String(y) : '';
+  if (y && !$('yy').value) { const o = document.createElement('option'); o.value = o.textContent = String(y); $('yy').appendChild(o); $('yy').value = String(y); }
+  $('nod').checked = false; dateSrc = src || ''; refresh();
+}
+function curYM() { if ($('nod').checked) return ''; const m = $('mm').value, y = $('yy').value; return m && y ? y + '-' + m : null; }
+['mm', 'yy'].forEach(id => $(id).addEventListener('change', () => { dateSrc = 'manual'; $('nod').checked = false; refresh(); }));
+$('nod').addEventListener('change', () => { if ($('nod').checked) { $('mm').value = $('yy').value = ''; dateSrc = 'manual'; } refresh(); });
+$('qm').onclick = () => { $('qty').value = Math.max(1, (+$('qty').value || 1) - 1); };
+$('qp').onclick = () => { $('qty').value = (+$('qty').value || 0) + 1; };
+
+function refresh() { $('add').disabled = !(cur && curYM() !== null && (+$('qty').value || 0) >= 1); }
+$('qty').addEventListener('input', refresh);
+
+/* ---------- items ---------- */
+async function loadItems() {
+  try {
+    const r = await fetch('items.json');
+    if (!r.ok) throw new Error(r.status);
+    const rd = r.body.getReader(); const parts = []; let got = 0;
+    for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); got += value.length; st('bSt', 'Loading item list… ' + (got / 1e6).toFixed(1) + ' MB'); }
+    const d = JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));
+    ITEMS = d.i; KEYS = new Map(); d.k.forEach((k, i) => KEYS.set(k, d.x[i]));
+    ITEMS.forEach(it => it[2] = it[1].toUpperCase());
+    st('bSt', 'Ready. ' + ITEMS.length.toLocaleString('en') + ' items in the list.');
+  } catch (e) { st('bSt', 'Could not load the item list. Reload the page.', 'err'); }
+}
+const norm = s => { s = String(s).trim(); return s.replace(/^0+(?=.)/, ''); };
+function lookup(code) { if (!KEYS) return null; const i = KEYS.get(norm(code)); return i == null ? null : ITEMS[i]; }
+
+function pick(item, code, extra) {
+  extra = extra || {};
+  cur = item ? {ref: item[0], name: item[1], code: code || item[0], unknown: false} : {ref: norm(code), name: '', code, unknown: true};
+  cur.serial = extra.serial || ''; cur.lot = extra.lot || '';
+  $('sel').classList.remove('hide');
+  $('selName').textContent = item ? item[1] : 'Not found';
+  $('selCode').textContent = (item ? 'Code ' + item[0] : 'Barcode ' + code) + (cur.lot ? ' · Batch ' + cur.lot : '') + (cur.serial ? ' · Serial ' + cur.serial : '');
+  $('unk').classList.toggle('hide', !!item); $('unkName').value = '';
+  $('res').innerHTML = ''; $('q').value = '';
+  setDate(extra.m, extra.y, extra.m ? 'gs1' : '');
+  $('read').classList.toggle('hide', !extra.m); $('read').textContent = extra.m ? pad(extra.m) + '/' + extra.y : '';
+  $('raw').textContent = extra.m ? 'Date from the box code' : '';
+  st('dSt', extra.m ? 'Date read from the box code. Check it and tap Add.' : 'Get close so the date fills the photo, in good light.', extra.m ? 'ok' : '');
+  $('qty').value = 1; refresh();
+  (extra.m ? $('add') : $('s2')).scrollIntoView({behavior: 'smooth', block: 'center'});
+}
+
+let qt;
+$('q').addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(search, 120); });
+function search() {
+  const q = $('q').value.trim().toUpperCase(); const out = $('res'); out.innerHTML = '';
+  if (!q || !ITEMS) return;
+  const hits = [];
+  if (/^\d{4,}$/.test(q)) { const it = lookup(q); if (it) hits.push(it); }
+  const words = q.split(/\s+/);
+  for (const it of ITEMS) { if (hits.length >= 25) break; if (hits.includes(it)) continue; if (it[0] === q || words.every(w => it[2].includes(w))) hits.push(it); }
+  for (const it of hits) {
+    const b = document.createElement('button'); b.type = 'button';
+    b.append(it[1]); const s = document.createElement('small'); s.textContent = it[0]; b.append(s);
+    b.onclick = () => pick(it, it[0]); out.append(b);
+  }
+  if (!hits.length) {
+    const b = document.createElement('button'); b.type = 'button';
+    b.textContent = /^\d{6,}$/.test(q) ? 'Not found. Use barcode ' + q + ' as is' : 'No match';
+    if (/^\d{6,}$/.test(q)) b.onclick = () => pick(null, q); out.append(b);
+  }
+}
+
+/* ---------- images ---------- */
+function loadImage(file) {
+  return new Promise((res, rej) => {
+    const u = URL.createObjectURL(file); const im = new Image();
+    im.onload = () => { res(im); setTimeout(() => URL.revokeObjectURL(u), 1000); };
+    im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('img')); };
+    im.src = u;
+  });
+}
+function draw(im, maxSide, rot) {
+  const w0 = im.naturalWidth, h0 = im.naturalHeight; const k = Math.min(1, maxSide / Math.max(w0, h0));
+  const w = Math.round(w0 * k), h = Math.round(h0 * k); const c = document.createElement('canvas');
+  const r = ((rot || 0) % 360 + 360) % 360; const sw = r === 90 || r === 270;
+  c.width = sw ? h : w; c.height = sw ? w : h; const x = c.getContext('2d', {willReadFrequently: true});
+  x.translate(c.width / 2, c.height / 2); x.rotate(r * Math.PI / 180); x.drawImage(im, -w / 2, -h / 2, w, h);
+  return c;
+}
+function gray(c) {
+  const x = c.getContext('2d', {willReadFrequently: true}); const d = x.getImageData(0, 0, c.width, c.height).data;
+  const g = new Uint8ClampedArray(c.width * c.height);
+  for (let i = 0, j = 0; j < g.length; i += 4, j++) g[j] = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
+  return g;
+}
+
+/* ---------- barcode ---------- */
+function gs1(s) {
+  const o = {}; s = s.replace(/^\][A-Za-z]\d/, '').replace(/^\x1d/, ''); let i = 0;
+  while (i < s.length) {
+    const a = s.substr(i, 2);
+    if (a === '01') { o.gtin = s.substr(i + 2, 14); i += 16; }
+    else if (a === '17' || a === '11' || a === '15') { o['d' + a] = s.substr(i + 2, 6); i += 8; }
+    else if (a === '10' || a === '21') { let j = s.indexOf('\x1d', i + 2); if (j < 0) j = s.length; o[a === '10' ? 'lot' : 'sn'] = s.slice(i + 2, j); i = j + 1; }
+    else break;
+  }
+  return o;
+}
+let zr = null, zh = null;
+function zx() {
+  if (zr || !window.ZXing) return zr;
+  const Z = window.ZXing, F = Z.BarcodeFormat; zh = new Map();
+  zh.set(Z.DecodeHintType.TRY_HARDER, true);
+  zh.set(Z.DecodeHintType.POSSIBLE_FORMATS, [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.ITF, F.DATA_MATRIX, F.QR_CODE]);
+  zr = new Z.MultiFormatReader(); zr.setHints(zh); return zr;
+}
+async function readCode(im) {
+  if ('BarcodeDetector' in window) {
+    try { const bd = new BarcodeDetector(); const r = await bd.detect(im); if (r && r.length) return r[0].rawValue; } catch (e) {}
+  }
+  const rd = zx(); if (!rd) throw new Error('nolib');
+  const Z = window.ZXing; const big = Math.max(im.naturalWidth, im.naturalHeight);
+  const sizes = [1400, 2000, 2800].filter((s, i) => i === 0 || s <= big + 400);
+  for (const rot of [0, 90]) for (const s of sizes) {
+    const c = draw(im, s, rot);
+    try {
+      const src = new Z.RGBLuminanceSource(gray(c), c.width, c.height);
+      const r = rd.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(src)), zh);
+      if (r && r.getText()) return r.getText();
+    } catch (e) {}
+    await new Promise(r => setTimeout(r, 0));
+  }
+  return null;
+}
+async function onCode(file) {
+  if (!file) return;
+  if (!ITEMS) { st('bSt', 'Wait for the item list to finish loading.', 'err'); return; }
+  st('bSt', 'Reading barcode…');
+  try {
+    const im = await loadImage(file); const raw = await readCode(im);
+    if (!raw) { st('bSt', 'Could not read the barcode. Take it closer without glare, or type it below.', 'err'); return; }
+    let code = raw.trim(), extra = {};
+    const g = /^(\][A-Za-z]\d)?\x1d?01\d{14}/.test(code) ? gs1(code) : null;
+    if (g && g.gtin) {
+      code = g.gtin; extra = {serial: g.sn || '', lot: g.lot || ''};
+      if (g.d17) { const y = 2000 + +g.d17.slice(0, 2), m = +g.d17.slice(2, 4); if (m >= 1 && m <= 12) { extra.m = m; extra.y = y; } }
+      if (extra.serial && state.rows.some(r => (r.sn || []).includes(code + '|' + extra.serial))) {
+        st('bSt', 'This exact box was already scanned (same serial). Not counted again.', 'err'); return;
+      }
+    }
+    const it = lookup(code);
+    st('bSt', it ? 'Read: ' + code : 'Read ' + code + ' but it is not in the item list.', it ? 'ok' : 'err');
+    pick(it, code, extra);
+  } catch (e) { st('bSt', e.message === 'nolib' ? 'Barcode reader did not load. Check the internet and reload, or type the barcode.' : 'Error reading the photo. Try again.', 'err'); }
+}
+['camB', 'galB'].forEach(id => $(id).addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; onCode(f); }));
+
+/* ---------- date OCR ---------- */
+let worker = null, wP = null, ocrPct = 0;
+function getWorker() {
+  if (wP) return wP;
+  if (!window.Tesseract) return Promise.reject(new Error('nolib'));
+  const data = new URL('eng.txt', location.href).href;
+  const src = `const D=${JSON.stringify(data)};const f0=self.fetch.bind(self);self.fetch=async(u,o)=>{if(String(u).indexOf('eng.traineddata')>=0){const r=await f0(D);if(!r.ok)throw new Error('lang '+r.status);const b=atob((await r.text()).trim());const a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);const s=new Blob([a]).stream().pipeThrough(new DecompressionStream('gzip'));return new Response(await new Response(s).arrayBuffer());}return f0(u,o)};importScripts('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js');`;
+  const url = URL.createObjectURL(new Blob([src], {type: 'text/javascript'}));
+  wP = Tesseract.createWorker('eng', 1, {
+    workerPath: url, workerBlobURL: false, langPath: 'https://lang.invalid/t', gzip: false, cacheMethod: 'none',
+    logger: m => { if (m.status === 'recognizing text') ocrPct = m.progress; }
+  }).then(async w => {
+    await w.setParameters({tessedit_pageseg_mode: '11', tessedit_char_whitelist: '0123456789/.-:ABCDEFGHIJKLMNOPQRSTUVWXYZ '});
+    worker = w; return w;
+  }).catch(e => { wP = null; throw e; });
+  return wP;
+}
+function prep(im, rot, blur) {
+  const c = draw(im, 1800, rot); const w = c.width, h = c.height; let g = gray(c);
+  if (blur) {
+    const t = new Uint8ClampedArray(g.length), r = 2, n = 2 * r + 1;
+    for (let y = 0; y < h; y++) { let s = 0; const o = y * w; for (let x = -r; x <= r; x++) s += g[o + Math.min(w - 1, Math.max(0, x))]; for (let x = 0; x < w; x++) { t[o + x] = s / n; s += g[o + Math.min(w - 1, x + r + 1)] - g[o + Math.max(0, x - r)]; } }
+    for (let x = 0; x < w; x++) { let s = 0; for (let y = -r; y <= r; y++) s += t[Math.min(h - 1, Math.max(0, y)) * w + x]; for (let y = 0; y < h; y++) { g[y * w + x] = s / n; s += t[Math.min(h - 1, y + r + 1) * w + x] - t[Math.max(0, y - r) * w + x]; } }
+  }
+  const hist = new Uint32Array(256); for (const v of g) hist[v]++;
+  let lo = 0, hi = 255, acc = 0, cut = g.length * 0.01;
+  while (lo < 254 && (acc += hist[lo]) < cut) lo++; acc = 0; while (hi > lo + 1 && (acc += hist[hi]) < cut) hi--;
+  const k = 255 / Math.max(1, hi - lo); const x = c.getContext('2d'); const img = x.createImageData(w, h); const d = img.data;
+  for (let i = 0, j = 0; i < g.length; i++, j += 4) { const v = Math.max(0, Math.min(255, (g[i] - lo) * k)); d[j] = d[j + 1] = d[j + 2] = v; d[j + 3] = 255; }
+  x.putImageData(img, 0, 0); return c;
+}
+let ocrBusy = false;
+async function onDate(file) {
+  if (!file || ocrBusy) return;
+  ocrBusy = true; $('read').classList.add('hide'); $('raw').textContent = '';
+  st('dSt', 'Preparing the date reader… the first time takes a few seconds.');
+  try {
+    const im = await loadImage(file); const w = await getWorker();
+    const tries = [[0, 0], [0, 1], [180, 0], [180, 1], [90, 0], [90, 1], [270, 0], [270, 1]];
+    let found = null, texts = [], onlyMfg = false;
+    for (let i = 0; i < tries.length && !found; i++) {
+      st('dSt', 'Reading date… try ' + (i + 1) + ' of ' + tries.length);
+      const {data} = await w.recognize(prep(im, tries[i][0], tries[i][1]));
+      const tx = (data.text || '').replace(/\s+/g, ' ').trim(); if (tx) texts.push(tx);
+      const r = parseDates(tx, now); if (r.best) found = r.best; else if (r.onlyMfg) onlyMfg = true;
+    }
+    if (found) {
+      setDate(found.m, found.y, 'ocr');
+      $('read').textContent = pad(found.m) + '/' + found.y; $('read').classList.remove('hide');
+      $('raw').textContent = 'Text: ' + found.raw;
+      st('dSt', 'Check the date is right; fix it from the lists if not.', 'ok');
+    } else {
+      $('raw').textContent = texts.length ? 'Text read: ' + texts[0].slice(0, 80) : '';
+      st('dSt', onlyMfg ? 'Found only a manufacture date. Pick the expiry from the lists.' : 'Could not read the date. Take it closer, or pick it from the lists.', 'err');
+    }
+  } catch (e) {
+    st('dSt', e.message === 'nolib' ? 'Date reader did not load. Check the internet and reload, or pick the date from the lists.' : 'Date reader failed. Pick the date from the lists.', 'err');
+  }
+  ocrBusy = false;
+}
+['camD', 'galD'].forEach(id => $(id).addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; onDate(f); }));
+
+/* ---------- list ---------- */
+const SRC = {gs1: 'Box code', ocr: 'Photo', manual: 'Manual', '': 'Manual'};
+$('add').onclick = () => {
+  const ym = curYM(); const n = Math.max(1, Math.round(+$('qty').value || 1));
+  if (!cur || ym === null) return;
+  const name = cur.unknown ? ($('unkName').value.trim() || 'Not found') : cur.name;
+  const sn = cur.serial ? cur.code + '|' + cur.serial : '';
+  if (sn && state.rows.some(r => (r.sn || []).includes(sn))) { st('aSt', 'This exact box is already counted.', 'err'); return; }
+  let r = state.rows.find(x => x.ref === cur.ref && x.ym === ym);
+  if (r) { r.qty += n; if (!r.src.includes(dateSrc || 'manual')) r.src += ',' + (dateSrc || 'manual'); r.t = Date.now(); }
+  else { r = {id: nextId++, ref: cur.ref, name, ym, qty: n, src: dateSrc || 'manual', sn: [], t: Date.now(), t0: Date.now()}; state.rows.push(r); }
+  if (sn) r.sn.push(sn);
+  save(); render();
+  toast('Added: ' + name + ' · ' + ymText(ym) + ' · ' + n);
+  cur = null; $('sel').classList.add('hide'); setDate(0, 0, ''); $('read').classList.add('hide'); $('raw').textContent = ''; $('qty').value = 1;
+  st('aSt', ''); st('dSt', 'Get close so the date fills the photo, in good light.'); st('bSt', 'Ready for the next item.');
+  refresh(); $('s1').scrollIntoView({behavior: 'smooth', block: 'start'});
+};
+function render() {
+  const rows = state.rows.slice().sort((a, b) => (b.t || 0) - (a.t || 0));
+  $('tBox').textContent = state.rows.reduce((a, r) => a + r.qty, 0);
+  $('tItems').textContent = new Set(state.rows.map(r => r.ref)).size;
+  const L = $('list'); L.innerHTML = '';
+  if (!rows.length) { L.innerHTML = '<p class="empty">No boxes yet.</p>'; return; }
+  for (const r of rows) {
+    const d = document.createElement('div'); d.className = 'it';
+    const n = document.createElement('div'); n.className = 'n'; n.textContent = r.name;
+    const c = document.createElement('div'); c.className = 'c';
+    const bm = document.createElement('button'); bm.type = 'button'; bm.textContent = '−'; bm.setAttribute('aria-label', 'Decrease');
+    const q = document.createElement('span'); q.textContent = r.qty;
+    const bp = document.createElement('button'); bp.type = 'button'; bp.textContent = '+'; bp.setAttribute('aria-label', 'Increase');
+    bm.onclick = () => { if (r.qty > 1) { r.qty--; save(); render(); } };
+    bp.onclick = () => { r.qty++; save(); render(); };
+    c.append(bm, q, bp);
+    const m = document.createElement('div'); m.className = 'm';
+    const em = document.createElement('em'); em.textContent = ymText(r.ym);
+    m.append(r.ref + ' · ', em);
+    r.src.split(',').forEach(s => { const t = document.createElement('span'); t.className = 'tag'; t.textContent = SRC[s] || s; m.append(t); });
+    const del = document.createElement('button'); del.type = 'button'; del.className = 'del'; del.textContent = 'Delete';
+    del.onclick = async () => { if (await ask('Delete ' + r.name + ' (' + ymText(r.ym) + ') from the count?', 'Delete')) { state.rows = state.rows.filter(x => x !== r); save(); render(); } };
+    d.append(n, c, m, del); L.append(d);
+  }
+}
+function sorted() { return state.rows.slice().sort((a, b) => (a.ym || '9999').localeCompare(b.ym || '9999') || a.name.localeCompare(b.name)); }
+
+/* ---------- send to PC ---------- */
+// Digits only, so any scanner keyboard layout types it correctly.
+// chunk = "91" + session(6) + index(2) + total(2) + rows + check(4)
+// row = 1 + len(2) + ref digits | 2 + item index(5) ; then YYMM(4, 0000 = no date) + qty(3) + minutes since 2026-01-01 UTC (7)
+const T0 = Date.UTC(2026, 0, 1);
+function encRows() {
+  const out = [];
+  for (const r of state.rows) {
+    let head;
+    if (/^\d{1,40}$/.test(r.ref)) head = '1' + String(r.ref.length).padStart(2, '0') + r.ref;
+    else { const i = ITEMS ? ITEMS.findIndex(it => it[0] === r.ref) : -1; if (i < 0) continue; head = '2' + String(i).padStart(5, '0'); }
+    const ym = r.ym ? r.ym.slice(2, 4) + r.ym.slice(5, 7) : '0000';
+    const mins = String(Math.max(0, Math.floor(((r.t0 || r.t || Date.now()) - T0) / 60000))).padStart(7, '0').slice(-7);
+    let q = r.qty;
+    while (q > 0) { const n = Math.min(999, q); out.push(head + ym + String(n).padStart(3, '0') + mins); q -= n; }
+  }
+  return out;
+}
+function check(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i) - 47) % 9973; return String(h).padStart(4, '0'); }
+let tx = [], txI = 0;
+function buildChunks() {
+  const rows = encRows(); const sess = String(Math.floor(Math.random() * 1e6)).padStart(6, '0');
+  const groups = []; let cur = '';
+  for (const r of rows) { if (cur.length + r.length > 850 && cur) { groups.push(cur); cur = ''; } cur += r; }
+  if (cur) groups.push(cur);
+  const n = groups.length;
+  return groups.map((g, i) => { const body = '91' + sess + String(i + 1).padStart(2, '0') + String(n).padStart(2, '0') + g; return body + check(body); });
+}
+function drawTx() {
+  $('txT').textContent = 'Code ' + (txI + 1) + ' of ' + tx.length;
+  try { bwipjs.toCanvas($('txC'), {bcid: 'datamatrix', text: tx[txI], scale: 6, padding: 4, backgroundcolor: 'FFFFFF'}); }
+  catch (e) { $('txP').textContent = 'Could not draw the code. Reload the page and try again.'; return; }
+  $('txPrev').disabled = txI === 0;
+  $('txNext').textContent = txI === tx.length - 1 ? 'Finished' : 'Next code';
+  $('txP').textContent = txI === tx.length - 1 ? 'Last code. Scan it, then tap Finished.' : 'Turn your screen brightness up, then scan this code with the pharmacy scanner.';
+}
+$('send').onclick = () => {
+  if (!state.rows.length) { st('xSt', 'The count is empty.', 'err'); return; }
+  if (!window.bwipjs) { st('xSt', 'The code maker did not load. Check the internet and reload.', 'err'); return; }
+  tx = buildChunks(); txI = 0; $('tx').classList.remove('hide'); drawTx();
+};
+$('txPrev').onclick = () => { if (txI > 0) { txI--; drawTx(); } };
+$('txClose').onclick = () => $('tx').classList.add('hide');
+$('txNext').onclick = async () => {
+  if (txI < tx.length - 1) { txI++; drawTx(); return; }
+  $('tx').classList.add('hide');
+  if (await ask('Did the PC show "Received"? If yes, clear this phone\'s list so it is not sent twice.', 'Clear list')) { state.rows = []; save(); render(); st('xSt', 'Sent and cleared.', 'ok'); }
+};
+$('clr').onclick = async () => {
+  if (!state.rows.length) return;
+  if (await ask('Clear the whole count on this phone? Send it to the PC first if you need it.', 'Clear all')) { state.rows = []; save(); render(); st('xSt', 'Count cleared.'); }
+};
+
+/* ---------- start ---------- */
+function start(data) {
+  load(data); render(); loadItems();
+  setTimeout(() => { getWorker().catch(() => {}); }, 2500);
+}
+start({});
+}
+</script>
+</body>
+</html>

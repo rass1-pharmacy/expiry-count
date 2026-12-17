@@ -62,8 +62,8 @@ label.l{font-size:13px;color:var(--mut);display:block;margin-bottom:2px}
 <section id="s1">
 <h2><i>1</i>Item</h2>
 <div class="row">
-<label class="btn p" for="camB">Photo barcode</label><input id="camB" type="file" accept="image/*" capture="environment">
-<label class="btn" for="galB">From photos</label><input id="galB" type="file" accept="image/*">
+<button class="btn p" id="scanB" type="button">Scan barcode</button>
+<label class="btn" for="galB">Photo</label><input id="galB" type="file" accept="image/*">
 </div>
 <p class="st" id="bSt">Loading item list…</p>
 <label class="l" for="q">Or type the barcode, item code or part of the name</label>
@@ -135,6 +135,19 @@ textarea{width:100%;height:160px;font:13px/1.4 ui-monospace,monospace;direction:
 <p id="txP">Turn your screen brightness up, then scan this code with the pharmacy scanner.</p>
 <div class="row"><button class="btn" id="txPrev" type="button">Back</button><button class="btn p" id="txNext" type="button">Next code</button></div>
 <div class="row"><button class="btn s" id="txClose" type="button">Close</button></div>
+</div>
+<style>
+.cam{position:fixed;inset:0;background:#000;z-index:30;display:flex;flex-direction:column}
+.cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cam .fr{position:absolute;left:50%;top:50%;width:min(72vw,72vh);aspect-ratio:1;transform:translate(-50%,-50%);border:3px solid #fff;border-radius:16px;box-shadow:0 0 0 100vmax rgb(0 0 0/.45)}
+.cam .bar{position:absolute;left:0;right:0;bottom:0;padding:16px;display:grid;gap:10px;background:linear-gradient(transparent,rgb(0 0 0/.7))}
+.cam p{margin:0;color:#fff;text-align:center;font-size:16px}
+.cam .btn{background:#fff;color:#0b1020;border:0}
+</style>
+<div class="cam hide" id="cam" role="dialog" aria-label="Barcode scanner">
+<video id="camV" playsinline muted autoplay></video>
+<div class="fr"></div>
+<div class="bar"><p id="camT">Starting camera…</p><div class="row"><button class="btn hide" id="camL" type="button">Light</button><button class="btn" id="camX" type="button">Close</button></div></div>
 </div>
 <div class="toast hide" id="toast" role="status"></div>
 
@@ -298,23 +311,61 @@ function zx() {
   zh.set(Z.DecodeHintType.POSSIBLE_FORMATS, [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.ITF, F.DATA_MATRIX, F.QR_CODE]);
   zr = new Z.MultiFormatReader(); zr.setHints(zh); return zr;
 }
-async function readCode(im) {
-  if ('BarcodeDetector' in window) {
-    try { const bd = new BarcodeDetector(); const r = await bd.detect(im); if (r && r.length) return r[0].rawValue; } catch (e) {}
-  }
+let BD = null;
+try { if ('BarcodeDetector' in window) BD = new BarcodeDetector(); } catch (e) { BD = null; }
+const work = document.createElement('canvas');
+// draw a centred square crop of src (frac of the short side), scaled to at most out px, optionally rotated
+function crop(src, W, H, frac, out, rot) {
+  const s = Math.round(Math.min(W, H) * frac), sx = Math.round((W - s) / 2), sy = Math.round((H - s) / 2);
+  const o = Math.min(out, s < 500 ? s * 2 : s);
+  work.width = o; work.height = o; const x = work.getContext('2d', {willReadFrequently: true});
+  x.setTransform(1, 0, 0, 1, 0, 0);
+  if (rot) { x.translate(o / 2, o / 2); x.rotate(rot * Math.PI / 180); x.translate(-o / 2, -o / 2); }
+  x.drawImage(src, sx, sy, s, s, 0, 0, o, o);
+  return work;
+}
+function zxDecode(c) {
   const rd = zx(); if (!rd) throw new Error('nolib');
-  const Z = window.ZXing; const big = Math.max(im.naturalWidth, im.naturalHeight);
+  const Z = window.ZXing;
+  try {
+    const r = rd.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.RGBLuminanceSource(gray(c), c.width, c.height))), zh);
+    return r && r.getText() ? r.getText() : null;
+  } catch (e) { return null; }
+}
+async function decodeCanvas(c) {
+  if (BD) { try { const r = await BD.detect(c); if (r && r.length) return r[0].rawValue; } catch (e) {} }
+  return zxDecode(c);
+}
+async function readCode(im) {
+  const W = im.naturalWidth, H = im.naturalHeight;
+  if (BD) { try { const r = await BD.detect(im); if (r && r.length) return r[0].rawValue; } catch (e) {} }
+  if (!zx()) throw new Error('nolib');
+  const big = Math.max(W, H);
   const sizes = [1400, 2000, 2800].filter((s, i) => i === 0 || s <= big + 400);
   for (const rot of [0, 90]) for (const s of sizes) {
-    const c = draw(im, s, rot);
-    try {
-      const src = new Z.RGBLuminanceSource(gray(c), c.width, c.height);
-      const r = rd.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(src)), zh);
-      if (r && r.getText()) return r.getText();
-    } catch (e) {}
+    const t = zxDecode(draw(im, s, rot)); if (t) return t;
+    await new Promise(r => setTimeout(r, 0));
+  }
+  // small square codes: look closer at the middle of the photo
+  for (const f of [0.55, 0.35, 0.22]) for (const rot of [0, 90]) {
+    const t = zxDecode(crop(im, W, H, f, 1400, rot)); if (t) return t;
     await new Promise(r => setTimeout(r, 0));
   }
   return null;
+}
+function handleRaw(raw) {
+  let code = String(raw).trim(), extra = {};
+  const g = /^(\][A-Za-z]\d)?\x1d?01\d{14}/.test(code) ? gs1(code) : null;
+  if (g && g.gtin) {
+    code = g.gtin; extra = {serial: g.sn || '', lot: g.lot || ''};
+    if (g.d17) { const y = 2000 + +g.d17.slice(0, 2), m = +g.d17.slice(2, 4); if (m >= 1 && m <= 12) { extra.m = m; extra.y = y; } }
+    if (extra.serial && state.rows.some(r => (r.sn || []).includes(code + '|' + extra.serial))) {
+      st('bSt', 'This exact box was already scanned (same serial). Not counted again.', 'err'); return;
+    }
+  }
+  const it = lookup(code);
+  st('bSt', it ? 'Read: ' + code : 'Read ' + code + ' but it is not in the item list.', it ? 'ok' : 'err');
+  pick(it, code, extra);
 }
 async function onCode(file) {
   if (!file) return;
@@ -322,22 +373,60 @@ async function onCode(file) {
   st('bSt', 'Reading barcode…');
   try {
     const im = await loadImage(file); const raw = await readCode(im);
-    if (!raw) { st('bSt', 'Could not read the barcode. Take it closer without glare, or type it below.', 'err'); return; }
-    let code = raw.trim(), extra = {};
-    const g = /^(\][A-Za-z]\d)?\x1d?01\d{14}/.test(code) ? gs1(code) : null;
-    if (g && g.gtin) {
-      code = g.gtin; extra = {serial: g.sn || '', lot: g.lot || ''};
-      if (g.d17) { const y = 2000 + +g.d17.slice(0, 2), m = +g.d17.slice(2, 4); if (m >= 1 && m <= 12) { extra.m = m; extra.y = y; } }
-      if (extra.serial && state.rows.some(r => (r.sn || []).includes(code + '|' + extra.serial))) {
-        st('bSt', 'This exact box was already scanned (same serial). Not counted again.', 'err'); return;
-      }
-    }
-    const it = lookup(code);
-    st('bSt', it ? 'Read: ' + code : 'Read ' + code + ' but it is not in the item list.', it ? 'ok' : 'err');
-    pick(it, code, extra);
+    if (!raw) { st('bSt', 'Could not read the barcode. Use Scan barcode, or type it below.', 'err'); return; }
+    handleRaw(raw);
   } catch (e) { st('bSt', e.message === 'nolib' ? 'Barcode reader did not load. Check the internet and reload, or type the barcode.' : 'Error reading the photo. Try again.', 'err'); }
 }
-['camB', 'galB'].forEach(id => $(id).addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; onCode(f); }));
+$('galB').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; onCode(f); });
+
+/* ---------- live scanner ---------- */
+let camStream = null, camOn = false, camI = 0, actx = null, torch = false;
+function beep() {
+  try { navigator.vibrate && navigator.vibrate(80); } catch (e) {}
+  try { if (!actx) return; const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = 1400; g.gain.value = 0.15; o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.12); } catch (e) {}
+}
+function closeScanner() {
+  camOn = false;
+  if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+  $('camV').srcObject = null; $('cam').classList.add('hide');
+}
+async function openScanner() {
+  if (!ITEMS) { st('bSt', 'Wait for the item list to finish loading.', 'err'); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { st('bSt', 'This browser cannot open the live camera. Use Photo instead.', 'err'); return; }
+  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume && actx.resume(); } catch (e) {}
+  $('cam').classList.remove('hide'); $('camT').textContent = 'Starting camera…'; $('camL').classList.add('hide');
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: 'environment'}, width: {ideal: 1920}, height: {ideal: 1080}}});
+  } catch (e) { closeScanner(); st('bSt', 'Camera not allowed. Allow the camera for this site in the browser settings, or use Photo.', 'err'); return; }
+  const v = $('camV'); v.srcObject = camStream;
+  try { await v.play(); } catch (e) {}
+  const tr = camStream.getVideoTracks()[0]; let caps = {};
+  try { caps = tr.getCapabilities ? tr.getCapabilities() : {}; } catch (e) {}
+  if (caps.torch) $('camL').classList.remove('hide');
+  try { if (caps.focusMode && caps.focusMode.includes('continuous')) await tr.applyConstraints({advanced: [{focusMode: 'continuous'}]}); } catch (e) {}
+  torch = false; camOn = true; camI = 0;
+  $('camT').textContent = 'Put the barcode or the square code inside the box';
+  loop();
+}
+async function loop() {
+  if (!camOn) return;
+  const v = $('camV');
+  if (v.readyState >= 2 && v.videoWidth) {
+    const k = camI++ % 4;
+    const frac = [0.72, 0.42, 0.72, 0.28][k], rot = k === 2 ? 90 : 0;
+    let raw = null;
+    try { raw = await decodeCanvas(crop(v, v.videoWidth, v.videoHeight, frac, 900, rot)); } catch (e) { if (e.message === 'nolib') { closeScanner(); st('bSt', 'Barcode reader did not load. Check the internet and reload.', 'err'); return; } }
+    if (raw && camOn) { beep(); closeScanner(); handleRaw(raw); return; }
+  }
+  setTimeout(loop, 90);
+}
+$('scanB').onclick = openScanner;
+$('camX').onclick = closeScanner;
+$('camL').onclick = async () => {
+  try { const tr = camStream && camStream.getVideoTracks()[0]; torch = !torch; await tr.applyConstraints({advanced: [{torch}]}); $('camL').textContent = torch ? 'Light off' : 'Light'; } catch (e) {}
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden && camOn) closeScanner(); });
+window.__dbg = {readCode, decodeCanvas, crop, handleRaw};
 
 /* ---------- date OCR ---------- */
 let worker = null, wP = null, ocrPct = 0;

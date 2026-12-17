@@ -535,6 +535,7 @@ function render() {
     const em = document.createElement('em'); em.textContent = ymText(r.ym);
     m.append(r.ref + ' · ', em);
     r.src.split(',').forEach(s => { const t = document.createElement('span'); t.className = 'tag'; t.textContent = SRC[s] || s; m.append(t); });
+    if (r.sent) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = r.sent >= r.qty ? 'Sent' : 'Sent ' + r.sent + ' of ' + r.qty; m.append(t); }
     const del = document.createElement('button'); del.type = 'button'; del.className = 'del'; del.textContent = 'Delete';
     del.onclick = async () => { if (await ask('Delete ' + r.name + ' (' + ymText(r.ym) + ') from the count?', 'Delete')) { state.rows = state.rows.filter(x => x !== r); save(); render(); } };
     d.append(n, c, m, del); L.append(d);
@@ -555,15 +556,22 @@ function encRows() {
     else { const i = ITEMS ? ITEMS.findIndex(it => it[0] === r.ref) : -1; if (i < 0) continue; head = '2' + String(i).padStart(5, '0'); }
     const ym = r.ym ? r.ym.slice(2, 4) + r.ym.slice(5, 7) : '0000';
     const mins = String(Math.max(0, Math.floor(((r.t0 || r.t || Date.now()) - T0) / 60000))).padStart(7, '0').slice(-7);
-    let q = r.qty;
+    let q = Math.round((r.qty - (r.sent || 0)) * 100) / 100;
     while (q > 0) { const n = Math.min(999, q); out.push(head + ym + String(n).padStart(3, '0') + mins); q -= n; }
   }
   return out;
 }
 function check(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i) - 47) % 9973; return String(h).padStart(4, '0'); }
 let tx = [], txI = 0;
+const newLid = () => String(Math.floor(Math.random() * 1e9)).padStart(9, '0');
+let txSnap = [];
 function buildChunks() {
-  const rows = encRows(); const sess = String(Math.floor(Math.random() * 1e6)).padStart(6, '0');
+  if (!state.lid) { state.lid = newLid(); save(); }
+  const rows = encRows(); if (!rows.length) return [];
+  // same list + same unsent boxes = same code number, so the PC refuses it if it was already received
+  const key = state.lid + '|' + rows.join(''); let h = 7;
+  for (let i = 0; i < key.length; i++) h = (h * 131 + key.charCodeAt(i)) % 999983;
+  const sess = String(h).padStart(6, '0');
   const groups = []; let cur = '';
   for (const r of rows) { if (cur.length + r.length > 850 && cur) { groups.push(cur); cur = ''; } cur += r; }
   if (cur) groups.push(cur);
@@ -581,18 +589,24 @@ function drawTx() {
 $('send').onclick = () => {
   if (!state.rows.length) { st('xSt', 'The count is empty.', 'err'); return; }
   if (!window.bwipjs) { st('xSt', 'The code maker did not load. Check the internet and reload.', 'err'); return; }
-  tx = buildChunks(); txI = 0; $('tx').classList.remove('hide'); drawTx();
+  tx = buildChunks();
+  if (!tx.length) { st('xSt', 'Everything on this phone was already sent to the PC.', 'ok'); return; }
+  txSnap = state.rows.map(r => ({id: r.id, qty: r.qty})); txI = 0; $('tx').classList.remove('hide'); drawTx();
 };
 $('txPrev').onclick = () => { if (txI > 0) { txI--; drawTx(); } };
 $('txClose').onclick = () => $('tx').classList.add('hide');
 $('txNext').onclick = async () => {
   if (txI < tx.length - 1) { txI++; drawTx(); return; }
   $('tx').classList.add('hide');
-  if (await ask('Did the PC show "Received"? If yes, clear this phone\'s list so it is not sent twice.', 'Clear list')) { state.rows = []; save(); render(); st('xSt', 'Sent and cleared.', 'ok'); }
+  if (!(await ask('Did the PC show "Received"?', 'Yes, received'))) { st('xSt', 'Not marked as sent. If the PC did receive it, sending again will be refused by the PC, so nothing is counted twice.'); return; }
+  for (const s of txSnap) { const r = state.rows.find(x => x.id === s.id); if (r) r.sent = Math.max(r.sent || 0, s.qty); }
+  save(); render();
+  if (await ask('Sent. Clear this phone\'s list now? If you keep it, only boxes you add later will be sent next time.', 'Clear list')) { state.rows = []; state.lid = newLid(); save(); render(); st('xSt', 'Sent and cleared.', 'ok'); }
+  else st('xSt', 'Sent. The list stays on this phone, marked as sent.', 'ok');
 };
 $('clr').onclick = async () => {
   if (!state.rows.length) return;
-  if (await ask('Clear the whole count on this phone? Send it to the PC first if you need it.', 'Clear all')) { state.rows = []; save(); render(); st('xSt', 'Count cleared.'); }
+  if (await ask('Clear the whole count on this phone? Send it to the PC first if you need it.', 'Clear all')) { state.rows = []; state.lid = newLid(); save(); render(); st('xSt', 'Count cleared.'); }
 };
 
 /* ---------- start ---------- */

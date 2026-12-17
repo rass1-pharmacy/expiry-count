@@ -25,9 +25,10 @@ header{background:var(--blue);color:#fff;padding:18px 16px 16px}
 header .in{max-width:640px;margin:auto;display:flex;gap:12px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap}
 h1{margin:0;font-size:32px;line-height:1.05;font-weight:600}
 header p{margin:6px 0 0;opacity:.85;font-size:14px}
-.tot{text-align:right;margin-inline-start:auto;font-size:14px;line-height:1.3}.tot b{display:block;font-size:28px;font-weight:600}
+.tot{text-align:right;margin-inline-start:auto;font-size:14px;line-height:1.3}
+.lang{display:block;margin:0 0 6px auto;background:rgb(255 255 255/.15);color:#fff;border:1px solid rgb(255 255 255/.5);border-radius:999px;padding:6px 14px;font:inherit;font-weight:600;cursor:pointer}.tot b{display:block;font-size:28px;font-weight:600}
 </style>
-<header><div class="in"><div><h1>Expiry count</h1><p>RASS1 · Scan the barcode, then the expiry date · v8</p></div><div class="tot"><b id="tBox">0</b>boxes in <span id="tItems">0</span> items</div></div></header>
+<header><div class="in"><div><h1>Expiry count</h1><p>RASS1 · Scan the barcode, then the expiry date · v9</p></div><div class="tot"><button type="button" id="lang" class="lang">বাংলা</button><b id="tBox">0</b>boxes in <span id="tItems">0</span> items</div></div></header>
 
 <style>
 main{max-width:640px;margin:auto;padding:12px 16px 40px;display:grid;gap:14px}
@@ -195,6 +196,103 @@ function load(data) {
 let tt;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.remove('hide'); clearTimeout(tt); tt = setTimeout(() => t.classList.add('hide'), 2600); }
 function st(id, msg, cls) { const e = $(id); e.textContent = msg || ''; e.className = 'st' + (cls ? ' ' + cls : ''); }
+/* ---------- Bengali (বাংলা) ---------- */
+let LANG = 'en'; try { LANG = localStorage.getItem('expscan.lang') === 'bn' ? 'bn' : 'en'; } catch (e) {}
+const BN = {
+  'Expiry count': 'মেয়াদ গণনা', 'RASS1 · Scan the barcode, then the expiry date · v9': 'RASS1 · প্রথমে বারকোড, তারপর মেয়াদের তারিখ স্ক্যান করুন · v9',
+  'boxes in': 'বক্স,', 'items': 'আইটেম', 'Item': 'আইটেম', 'Expiry date': 'মেয়াদের তারিখ', 'Count list': 'গণনার তালিকা',
+  'Scan barcode': 'বারকোড স্ক্যান', 'Photo': 'ছবি', 'Or type the barcode, item code or part of the name': 'অথবা বারকোড, আইটেম কোড বা নামের অংশ লিখুন',
+  'Barcode scanner': 'বারকোড স্ক্যানার', 'Not in the item list. Type its name (optional)': 'তালিকায় নেই। নাম লিখুন (ঐচ্ছিক)',
+  'Photo date': 'তারিখের ছবি', 'From photos': 'গ্যালারি থেকে', 'Month': 'মাস', 'Year': 'বছর', 'No expiry date on the box': 'বক্সে মেয়াদের তারিখ নেই',
+  'Qty': 'পরিমাণ', 'Decrease': 'কমান', 'Increase': 'বাড়ান', 'Add to count': 'গণনায় যোগ করুন', 'Send': 'পাঠান', 'Send to PC': 'পিসিতে পাঠান',
+  'Send by codes': 'কোড দিয়ে পাঠান', 'Clear all': 'সব মুছুন', 'Share link': 'লিংক শেয়ার', 'No boxes yet.': 'এখনও কোনো বক্স নেই।',
+  'Loading item list…': 'আইটেম তালিকা লোড হচ্ছে…', 'Cancel': 'বাতিল', 'Yes': 'হ্যাঁ', 'Close': 'বন্ধ', 'Back': 'পেছনে', 'Next code': 'পরের কোড',
+  'Light': 'লাইট', 'Light off': 'লাইট বন্ধ', 'Starting camera…': 'ক্যামেরা চালু হচ্ছে…', 'Delete': 'মুছুন', 'Waiting to send': 'পাঠানোর অপেক্ষায়',
+  'Put the barcode or the square code inside the box': 'বারকোড বা চৌকো কোডটি ফ্রেমের ভেতরে রাখুন',
+  'Close (PC did not receive)': 'বন্ধ করুন (পিসি পায়নি)', 'PC shows Received: clear list': 'পিসিতে Received দেখাচ্ছে: তালিকা মুছুন',
+  'Scan with another phone': 'অন্য ফোন দিয়ে স্ক্যান করুন', 'This opens the count page on that phone, ready to send to the shared list.': 'এটি ওই ফোনে গণনার পেজ খুলবে, শেয়ার করা তালিকায় পাঠানোর জন্য প্রস্তুত।',
+  'Turn your screen brightness up, then scan this code with the pharmacy scanner.': 'স্ক্রিনের উজ্জ্বলতা বাড়ান, তারপর ফার্মেসির স্ক্যানার দিয়ে এই কোড স্ক্যান করুন।',
+  'Last code. Scan it. When the PC shows "Received", tap the blue button to clear this phone.': 'শেষ কোড। এটি স্ক্যান করুন। পিসিতে "Received" দেখালে নীল বাটনে চাপ দিন, ফোনের তালিকা মুছে যাবে।',
+  'Box code': 'বক্স কোড', 'Manual': 'হাতে লেখা', 'Not found': 'পাওয়া যায়নি', 'No match': 'মিল নেই', 'Date from the box code': 'বক্সের কোড থেকে তারিখ',
+  'Send puts the list straight into the shared list. "Send by codes" is for when there is no internet.': '"পাঠান" চাপলে তালিকা সরাসরি শেয়ার করা তালিকায় যাবে। ইন্টারনেট না থাকলে "কোড দিয়ে পাঠান" ব্যবহার করুন।',
+  'Get close so the date fills the photo, in good light.': 'কাছে নিয়ে ভালো আলোতে ছবি তুলুন, যাতে তারিখটি বড় দেখা যায়।',
+  'Barcode reader did not load. Check the internet and reload, or type the barcode.': 'বারকোড রিডার লোড হয়নি। ইন্টারনেট দেখে রিলোড করুন, অথবা বারকোড লিখুন।',
+  'Barcode reader did not load. Check the internet and reload.': 'বারকোড রিডার লোড হয়নি। ইন্টারনেট দেখে রিলোড করুন।',
+  'Camera not allowed. Allow the camera for this site in the browser settings, or use Photo.': 'ক্যামেরার অনুমতি নেই। ব্রাউজারের সেটিংসে এই সাইটের জন্য ক্যামেরা চালু করুন, অথবা ছবি ব্যবহার করুন।',
+  'Check the date is right; fix it from the lists if not.': 'তারিখ ঠিক আছে কিনা দেখুন; ভুল হলে তালিকা থেকে ঠিক করুন।',
+  'Clear the whole count on this phone? Send it first if you need it.': 'এই ফোনের পুরো গণনা মুছবেন? দরকার হলে আগে পাঠান।',
+  'Could not draw the code. Reload the page and try again.': 'কোড তৈরি হয়নি। পেজ রিলোড করে আবার চেষ্টা করুন।',
+  'Could not draw the link code. Reload and try again.': 'লিংকের কোড তৈরি হয়নি। রিলোড করে আবার চেষ্টা করুন।',
+  'Could not load the item list. Reload the page.': 'আইটেম তালিকা লোড হয়নি। পেজ রিলোড করুন।',
+  'Could not read the barcode. Use Scan barcode, or type it below.': 'বারকোড পড়া যায়নি। "বারকোড স্ক্যান" ব্যবহার করুন, অথবা নিচে লিখুন।',
+  'Could not read the date. Take it closer, or pick it from the lists.': 'তারিখ পড়া যায়নি। আরও কাছ থেকে তুলুন, অথবা তালিকা থেকে বেছে নিন।',
+  'Count cleared.': 'গণনা মুছে ফেলা হয়েছে।', 'Date read from the box code. Check it and tap Add.': 'বক্সের কোড থেকে তারিখ পড়া হয়েছে। দেখে নিয়ে "গণনায় যোগ করুন" চাপুন।',
+  'Date reader did not load. Check the internet and reload, or pick the date from the lists.': 'তারিখ রিডার লোড হয়নি। ইন্টারনেট দেখে রিলোড করুন, অথবা তালিকা থেকে তারিখ বেছে নিন।',
+  'Date reader failed. Pick the date from the lists.': 'তারিখ রিডার কাজ করেনি। তালিকা থেকে তারিখ বেছে নিন।',
+  'Error reading the photo. Try again.': 'ছবি পড়তে সমস্যা হয়েছে। আবার চেষ্টা করুন।',
+  'Found only a manufacture date. Pick the expiry from the lists.': 'শুধু উৎপাদনের তারিখ পাওয়া গেছে। তালিকা থেকে মেয়াদের তারিখ বেছে নিন।',
+  'No internet. The list stays on this phone and will be sent by itself when the internet is back.': 'ইন্টারনেট নেই। তালিকা এই ফোনেই থাকবে, ইন্টারনেট ফিরলে নিজে থেকেই পাঠানো হবে।',
+  'Not added.': 'যোগ করা হয়নি।', 'Nothing to send.': 'পাঠানোর কিছু নেই।',
+  'Preparing the date reader… the first time takes a few seconds.': 'তারিখ রিডার প্রস্তুত হচ্ছে… প্রথমবার কয়েক সেকেন্ড লাগে।',
+  'Reading barcode…': 'বারকোড পড়া হচ্ছে…', 'Ready for the next item.': 'পরের আইটেমের জন্য প্রস্তুত।',
+  'Sent to the PC and cleared from this phone.': 'পিসিতে পাঠানো হয়েছে এবং ফোন থেকে মুছে ফেলা হয়েছে।',
+  'The code maker did not load. Check the internet and reload.': 'কোড তৈরির টুল লোড হয়নি। ইন্টারনেট দেখে রিলোড করুন।',
+  'The count is empty.': 'গণনা খালি।', 'This browser cannot open the live camera. Use Photo instead.': 'এই ব্রাউজারে লাইভ ক্যামেরা খোলে না। এর বদলে ছবি ব্যবহার করুন।',
+  'This exact box is already counted.': 'এই বক্সটি আগেই গণনা করা হয়েছে।',
+  'This exact box was already scanned (same serial). Not counted again.': 'এই বক্সটি আগেই স্ক্যান করা হয়েছে (একই সিরিয়াল)। আবার গণনা হয়নি।',
+  'This phone has an old link. Ask for the new link, then send again.': 'এই ফোনে পুরোনো লিংক আছে। নতুন লিংক চেয়ে নিয়ে আবার পাঠান।',
+  'Wait for the item list to finish loading.': 'আইটেম তালিকা লোড শেষ হওয়া পর্যন্ত অপেক্ষা করুন।'
+};
+const BN_STILL = ' "পাঠান" চাপার পরে যোগ করা বক্সগুলো এখনও এখানে আছে।';
+const bnPart = p => { let x = p.match(/^(\S+) box(?:es)? in the shared list(?: \(counted (.+)\))?$/); if (x) return 'শেয়ার করা তালিকায় ' + x[1] + 'টি বক্স' + (x[2] ? ' (গণনা: ' + x[2] + ')' : '');
+  x = p.match(/^(\S+) box(?:es)? on this phone$/); return x ? 'এই ফোনে ' + x[1] + 'টি বক্স' : p; };
+const BNP = [
+  [/^Loading item list… ([\d.]+) MB$/, x => 'আইটেম তালিকা লোড হচ্ছে… ' + x[1] + ' MB'],
+  [/^Ready\. ([\d,]+) items in the list\.$/, x => 'প্রস্তুত। তালিকায় ' + x[1] + 'টি আইটেম।'],
+  [/^Not found\. Use barcode (\d+) as is$/, x => 'পাওয়া যায়নি। বারকোড ' + x[1] + ' যেমন আছে তেমন ব্যবহার করুন'],
+  [/^Read: (.+)$/, x => 'পড়া হয়েছে: ' + x[1]],
+  [/^Read (\S+) but it is not in the item list\.$/, x => x[1] + ' পড়া হয়েছে, কিন্তু এটি আইটেম তালিকায় নেই।'],
+  [/^Reading date… try (\d+) of (\d+)$/, x => 'তারিখ পড়া হচ্ছে… চেষ্টা ' + x[1] + '/' + x[2]],
+  [/^([\s\S]+) \(([^()]+)\) is already counted: (.+)\. Add (\S+) more\?$/, x => x[1] + ' (' + x[2] + ') আগেই গণনা করা হয়েছে: ' + x[3].split(' and ').map(bnPart).join(' এবং ') + '। আরও ' + x[4] + 'টি যোগ করবেন?'],
+  [/^Add (\S+)$/, x => x[1] + 'টি যোগ করুন'],
+  [/^Added: ([\s\S]+) · ([^·]+) · (\S+)$/, x => 'যোগ হয়েছে: ' + x[1] + ' · ' + x[2] + ' · ' + x[3]],
+  [/^Delete ([\s\S]+) \(([^()]+)\) from the count\?$/, x => x[1] + ' (' + x[2] + ') গণনা থেকে মুছবেন?'],
+  [/^Sending (\S+) box(?:es)?…$/, x => x[1] + 'টি বক্স পাঠানো হচ্ছে…'],
+  [/^Sent (\S+) box(?:es)? to the shared list\. Cleared from this phone\.( Boxes added after you tapped Send are still here\.)?$/, x => x[1] + 'টি বক্স শেয়ার করা তালিকায় পাঠানো হয়েছে। ফোন থেকে মুছে ফেলা হয়েছে।' + (x[2] ? BN_STILL : '')],
+  [/^This list was already in the shared list\. Cleared from this phone\.( Boxes added after you tapped Send are still here\.)?$/, x => 'এই তালিকা আগেই শেয়ার করা তালিকায় ছিল। ফোন থেকে মুছে ফেলা হয়েছে।' + (x[1] ? BN_STILL : '')],
+  [/^Sent to the PC and cleared from this phone\. Boxes added after you tapped Send are still here\.$/, () => 'পিসিতে পাঠানো হয়েছে এবং ফোন থেকে মুছে ফেলা হয়েছে।' + BN_STILL],
+  [/^(\S+) box(?:es)? waiting to be sent\.$/, x => x[1] + 'টি বক্স পাঠানোর অপেক্ষায়।'],
+  [/^Not sent \((.+)\)\. Try again\.$/, x => 'পাঠানো যায়নি (' + x[1] + ')। আবার চেষ্টা করুন।'],
+  [/^Code (\d+) of (\d+)$/, x => 'কোড ' + x[1] + ' / ' + x[2]],
+  [/^Waiting to send (\S+) of (\S+)$/, x => x[2] + 'টির মধ্যে ' + x[1] + 'টি পাঠানোর অপেক্ষায়'],
+  [/^Text: ([\s\S]*)$/, x => 'লেখা: ' + x[1]],
+  [/^Text read: ([\s\S]*)$/, x => 'পড়া লেখা: ' + x[1]]
+];
+function T(s) {
+  if (LANG !== 'bn' || !s) return s;
+  const m = s.match(/^(\s*)([\s\S]*?)(\s*)$/); const core = m[2]; if (!core) return s;
+  let r = BN[core];
+  if (r === undefined) for (const [re, f] of BNP) { const x = core.match(re); if (x) { r = f(x); break; } }
+  return r === undefined ? s : m[1] + r + m[3];
+}
+function trAttrs(n) { for (const a of ['placeholder', 'aria-label']) if (n.hasAttribute && n.hasAttribute(a)) { const v = T(n.getAttribute(a)); if (v !== n.getAttribute(a)) n.setAttribute(a, v); } }
+function trNode(n) {
+  if (n.nodeType === 3) { const v = T(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; return; }
+  if (n.nodeType !== 1 || /^(SCRIPT|STYLE|TEXTAREA)$/.test(n.tagName)) return;
+  trAttrs(n); n.childNodes.forEach(trNode);
+}
+if (LANG === 'bn') {
+  document.documentElement.lang = 'bn';
+  trNode(document.body);
+  new MutationObserver(ms => { for (const m of ms) {
+    if (m.type === 'characterData') trNode(m.target);
+    else if (m.type === 'attributes') trAttrs(m.target);
+    else m.addedNodes.forEach(trNode);
+  } }).observe(document.body, {subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['placeholder', 'aria-label']});
+}
+$('lang').textContent = LANG === 'bn' ? 'English' : 'বাংলা';
+$('lang').onclick = () => { try { localStorage.setItem('expscan.lang', LANG === 'bn' ? 'en' : 'bn'); } catch (e) {} location.reload(); };
+
 function ask(text, okText, extra) {
   return new Promise(res => {
     $('dlgT').textContent = text; $('dlgY').textContent = okText || 'Yes';

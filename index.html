@@ -27,7 +27,7 @@ h1{margin:0;font-size:32px;line-height:1.05;font-weight:600}
 header p{margin:6px 0 0;opacity:.85;font-size:14px}
 .tot{text-align:right;margin-inline-start:auto;font-size:14px;line-height:1.3}.tot b{display:block;font-size:28px;font-weight:600}
 </style>
-<header><div class="in"><div><h1>Expiry count</h1><p>RASS1 · Scan the barcode, then the expiry date · v7</p></div><div class="tot"><b id="tBox">0</b>boxes in <span id="tItems">0</span> items</div></div></header>
+<header><div class="in"><div><h1>Expiry count</h1><p>RASS1 · Scan the barcode, then the expiry date · v8</p></div><div class="tot"><b id="tBox">0</b>boxes in <span id="tItems">0</span> items</div></div></header>
 
 <style>
 main{max-width:640px;margin:auto;padding:12px 16px 40px;display:grid;gap:14px}
@@ -254,7 +254,7 @@ function pick(item, code, extra) {
   $('read').classList.toggle('hide', !extra.m); $('read').textContent = extra.m ? pad(extra.m) + '/' + extra.y : '';
   $('raw').textContent = extra.m ? 'Date from the box code' : '';
   st('dSt', extra.m ? 'Date read from the box code. Check it and tap Add.' : 'Get close so the date fills the photo, in good light.', extra.m ? 'ok' : '');
-  $('qty').value = 1; refresh();
+  $('qty').value = 1; refresh(); loadShared();
   (extra.m ? $('add') : $('s2')).scrollIntoView({behavior: 'smooth', block: 'center'});
 }
 
@@ -502,6 +502,23 @@ async function onDate(file) {
 }
 ['camD', 'galD'].forEach(id => $(id).addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; onDate(f); }));
 
+/* ---------- what is already in the shared list ---------- */
+let SHARED = {}, shAt = 0, shLoading = null;
+try { const c = JSON.parse(localStorage.getItem('expscan.shared') || 'null'); if (c) { SHARED = c.m || {}; shAt = c.at || 0; } } catch (e) {}
+const when = t => { const d = new Date(t); return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+const sharedOf = (ref, ym) => SHARED[ref + '|' + (ym || '')] || null;
+function setShared(rows) {
+  const m = {};
+  for (const r of rows || []) { const k = r.ref + '|' + (r.ym || ''); const x = m[k] || (m[k] = {qty: 0, t0: 0}); x.qty = Math.round((x.qty + (+r.qty || 0)) * 100) / 100; if (r.t0 && (!x.t0 || r.t0 < x.t0)) x.t0 = r.t0; }
+  SHARED = m; shAt = Date.now();
+  try { localStorage.setItem('expscan.shared', JSON.stringify({m, at: shAt})); } catch (e) {}
+}
+function loadShared(force) {
+  if (!direct() || shLoading || (!force && Date.now() - shAt < 5000)) return shLoading;
+  shLoading = fetch(apiUrl() + '?a=list&k=' + encodeURIComponent(CFG.k)).then(r => r.json()).then(j => { if (j && j.ok) setShared(j.rows); }).catch(() => {}).finally(() => { shLoading = null; });
+  return shLoading;
+}
+
 /* ---------- list ---------- */
 const SRC = {gs1: 'Box code', ocr: 'Photo', manual: 'Manual', '': 'Manual'};
 let adding = false;
@@ -510,13 +527,21 @@ $('add').onclick = async () => {
   if (!cur || ym === null || adding) return;
   const name = cur.unknown ? ($('unkName').value.trim() || 'Not found') : cur.name;
   const sn = cur.serial ? cur.code + '|' + cur.serial : '';
-  if (sn && state.rows.some(r => (r.sn || []).includes(sn))) { st('aSt', 'This exact box is already counted.', 'err'); return; }
+  if (sn && (state.rows.some(r => (r.sn || []).includes(sn)) || (state.sentSn || []).includes(sn))) { st('aSt', 'This exact box is already counted.', 'err'); return; }
   let r = state.rows.find(x => x.ref === cur.ref && x.ym === ym);
-  if (r && !sn) {
+  adding = true;
+  let sh = null;
+  try { if (direct()) { if (shLoading) await Promise.race([shLoading, new Promise(z => setTimeout(z, 3000))]); sh = sharedOf(cur.ref, ym); } }
+  finally { adding = false; }
+  // ask when the box is already in the shared list or on this phone (a box with its own serial on this phone was already confirmed)
+  if ((r && !sn) || (sh && !r)) {
+    const parts = [];
+    if (sh) parts.push(bx(sh.qty) + ' in the shared list' + (sh.t0 ? ' (counted ' + when(sh.t0) + ')' : ''));
+    if (r) parts.push(bx(r.qty) + ' on this phone');
     adding = true;
-    const ok = await ask(name + ' (' + ymText(ym) + ') is already counted: ' + r.qty + (r.qty === 1 ? ' box' : ' boxes') + '. Add ' + n + ' more?', 'Add ' + n);
+    const ok = await ask(name + ' (' + ymText(ym) + ') is already counted: ' + parts.join(' and ') + '. Add ' + n + ' more?', 'Add ' + n);
     adding = false;
-    if (!ok) { st('aSt', 'Not added. The count stays at ' + r.qty + '.'); return; }
+    if (!ok) { st('aSt', 'Not added.'); return; }
   }
   if (r) { r.qty += n; if (!r.src.includes(dateSrc || 'manual')) r.src += ',' + (dateSrc || 'manual'); r.t = Date.now(); }
   else { r = {id: nextId++, ref: cur.ref, name, ym, qty: n, src: dateSrc || 'manual', sn: [], t: Date.now(), t0: Date.now()}; state.rows.push(r); }
@@ -600,7 +625,7 @@ function chunks(snap) {
 const pendQty = id => { const p = state.pend; if (!p) return 0; const x = p.items.find(i => i.id === id); return x ? x.qty : 0; };
 // take the sent boxes off this phone (boxes added after pressing Send stay)
 function done(snap, msg) {
-  for (const s of snap.items) { const r = state.rows.find(x => x.id === s.id); if (r) r.qty = Math.round((r.qty - s.qty) * 100) / 100; }
+  for (const s of snap.items) { const r = state.rows.find(x => x.id === s.id); if (r) { r.qty = Math.round((r.qty - s.qty) * 100) / 100; if (r.sn && r.sn.length) state.sentSn = (state.sentSn || []).concat(r.sn).slice(-5000); } }
   state.rows = state.rows.filter(r => r.qty > 0);
   if (state.pend && state.pend.sess === snap.sess) state.pend = null;
   state.lid = newLid(); save(); render();
@@ -635,6 +660,7 @@ async function post() {
     } catch (e) { j = null; }
     if (!j) { st('xSt', 'No internet. The list stays on this phone and will be sent by itself when the internet is back.', 'err'); return; }
     if (!j.ok) { st('xSt', j.err === 'key' ? 'This phone has an old link. Ask for the new link, then send again.' : 'Not sent (' + j.err + '). Try again.', 'err'); return; }
+    if (j.rows) setShared(j.rows);
     done(p, j.dup ? 'This list was already in the shared list. Cleared from this phone.' : 'Sent ' + bx(p.boxes) + ' to the shared list. Cleared from this phone.');
   } finally { posting = false; }
 }
@@ -645,7 +671,7 @@ $('sendS').onclick = () => {
   state.pend = s; save(); render(); post();
 };
 addEventListener('online', () => post());
-document.addEventListener('visibilitychange', () => { if (!document.hidden) post(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { post(); loadShared(); } });
 setInterval(() => { if (state.pend && !document.hidden) post(); }, 30000);
 $('shB').onclick = () => {
   const link = location.origin + location.pathname + '#u=' + encodeURIComponent(CFG.u) + '&k=' + encodeURIComponent(CFG.k) + (CFG.b && CFG.b !== 'rass1' ? '&b=' + encodeURIComponent(CFG.b) : '');
@@ -693,7 +719,7 @@ $('clr').onclick = async () => {
 
 /* ---------- start ---------- */
 function start(data) {
-  load(data); render(); loadItems(); showMode();
+  load(data); render(); loadItems(); showMode(); loadShared(true);
   if (state.pend) { st('xSt', bx(state.pend.boxes) + ' waiting to be sent.', 'err'); post(); }
   setTimeout(() => { getWorker().catch(() => {}); }, 2500);
 }

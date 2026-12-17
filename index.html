@@ -27,7 +27,7 @@ h1{margin:0;font-size:32px;line-height:1.05;font-weight:600}
 header p{margin:6px 0 0;opacity:.85;font-size:14px}
 .tot{text-align:right;margin-inline-start:auto;font-size:14px;line-height:1.3}.tot b{display:block;font-size:28px;font-weight:600}
 </style>
-<header><div class="in"><div><h1>Expiry count</h1><p>RASS1 · Scan the barcode, then the expiry date · v6</p></div><div class="tot"><b id="tBox">0</b>boxes in <span id="tItems">0</span> items</div></div></header>
+<header><div class="in"><div><h1>Expiry count</h1><p>RASS1 · Scan the barcode, then the expiry date · v7</p></div><div class="tot"><b id="tBox">0</b>boxes in <span id="tItems">0</span> items</div></div></header>
 
 <style>
 main{max-width:640px;margin:auto;padding:12px 16px 40px;display:grid;gap:14px}
@@ -112,9 +112,12 @@ textarea{width:100%;height:160px;font:13px/1.4 ui-monospace,monospace;direction:
 <section id="s3">
 <h2><i>3</i>Count list</h2>
 <div class="row" style="margin-bottom:10px">
+<button class="btn p hide" id="sendS" type="button">Send</button>
 <button class="btn p" id="send" type="button">Send to PC</button>
 <button class="btn s" id="clr" type="button">Clear all</button>
+<button class="btn s hide" id="shB" type="button">Share link</button>
 </div>
+<p class="st" id="cfgSt" style="margin-top:0"></p>
 <p class="st" id="xSt"></p>
 <div class="list" id="list"><p class="empty">No boxes yet.</p></div>
 </section>
@@ -135,6 +138,12 @@ textarea{width:100%;height:160px;font:13px/1.4 ui-monospace,monospace;direction:
 <p id="txP">Turn your screen brightness up, then scan this code with the pharmacy scanner.</p>
 <div class="row"><button class="btn" id="txPrev" type="button">Back</button><button class="btn p" id="txNext" type="button">Next code</button></div>
 <div class="row"><button class="btn s" id="txClose" type="button">Close (PC did not receive)</button></div>
+</div>
+<div class="tx hide" id="sh" role="dialog" aria-label="Share link">
+<h3>Scan with another phone</h3>
+<canvas id="shC"></canvas>
+<p>This opens the count page on that phone, ready to send to the shared list.</p>
+<div class="row"><button class="btn p" id="shX" type="button">Close</button></div>
 </div>
 <style>
 .cam{position:fixed;inset:0;background:#000;z-index:30;display:flex;flex-direction:column}
@@ -176,6 +185,9 @@ function load(data) {
   try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
   if (!s && data && data.rows) s = data;
   if (s && Array.isArray(s.rows)) state = s;
+  // older page versions kept boxes already sent in "sent": those boxes are gone from the phone
+  state.rows.forEach(r => { if (r.sent) { r.qty = Math.round((r.qty - r.sent) * 100) / 100; delete r.sent; } });
+  state.rows = state.rows.filter(r => r.qty > 0);
   nextId = state.rows.reduce((a, r) => Math.max(a, r.id || 0), 0) + 1;
 }
 
@@ -535,7 +547,7 @@ function render() {
     const em = document.createElement('em'); em.textContent = ymText(r.ym);
     m.append(r.ref + ' · ', em);
     r.src.split(',').forEach(s => { const t = document.createElement('span'); t.className = 'tag'; t.textContent = SRC[s] || s; m.append(t); });
-    if (r.sent) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = r.sent >= r.qty ? 'Sent' : 'Sent ' + r.sent + ' of ' + r.qty; m.append(t); }
+    const pq = pendQty(r.id); if (pq) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = (pq >= r.qty ? 'Waiting to send' : 'Waiting to send ' + pq + ' of ' + r.qty); m.append(t); }
     const del = document.createElement('button'); del.type = 'button'; del.className = 'del'; del.textContent = 'Delete';
     del.onclick = async () => { if (await ask('Delete ' + r.name + ' (' + ymText(r.ym) + ') from the count?', 'Delete')) { state.rows = state.rows.filter(x => x !== r); save(); render(); } };
     d.append(n, c, m, del); L.append(d);
@@ -543,41 +555,113 @@ function render() {
 }
 function sorted() { return state.rows.slice().sort((a, b) => (a.ym || '9999').localeCompare(b.ym || '9999') || a.name.localeCompare(b.name)); }
 
-/* ---------- send to PC ---------- */
-// Digits only, so any scanner keyboard layout types it correctly.
+/* ---------- send ---------- */
+// Two ways out of the phone: straight to the shared list (Google Sheet), or codes the PC scanner reads.
+// Both use the same list number (sess) and fingerprint (sig), so the sheet never takes the same boxes twice.
+// Codes: digits only, so any scanner keyboard layout types them correctly.
 // chunk = "91" + session(6) + index(2) + total(2) + rows + check(4)
 // row = 1 + len(2) + ref digits | 2 + item index(5) ; then YYMM(4, 0000 = no date) + qty(3) + minutes since 2026-01-01 UTC (7)
 const T0 = Date.UTC(2026, 0, 1);
-function encRows() {
+const minOf = t => Math.max(0, Math.floor(((t || Date.now()) - T0) / 60000));
+function encRows(items) {
   const out = [];
-  for (const r of state.rows) {
+  for (const r of items) {
     let head;
     if (/^\d{1,40}$/.test(r.ref)) head = '1' + String(r.ref.length).padStart(2, '0') + r.ref;
     else { const i = ITEMS ? ITEMS.findIndex(it => it[0] === r.ref) : -1; if (i < 0) continue; head = '2' + String(i).padStart(5, '0'); }
     const ym = r.ym ? r.ym.slice(2, 4) + r.ym.slice(5, 7) : '0000';
-    const mins = String(Math.max(0, Math.floor(((r.t0 || r.t || Date.now()) - T0) / 60000))).padStart(7, '0').slice(-7);
-    let q = Math.round((r.qty - (r.sent || 0)) * 100) / 100;
+    const mins = String(minOf(r.t0)).padStart(7, '0').slice(-7);
+    let q = Math.round(r.qty * 100) / 100;
     while (q > 0) { const n = Math.min(999, q); out.push(head + ym + String(n).padStart(3, '0') + mins); q -= n; }
   }
   return out;
 }
 function check(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i) - 47) % 9973; return String(h).padStart(4, '0'); }
-let tx = [], txI = 0;
 const newLid = () => String(Math.floor(Math.random() * 1e9)).padStart(9, '0');
-let txSnap = [];
-function buildChunks() {
+// a snapshot of what is being sent: [{id, ref, name, ym, qty, t0}] + its list number and fingerprint
+function snapshot() {
   if (!state.lid) { state.lid = newLid(); save(); }
-  const rows = encRows(); if (!rows.length) return [];
-  // same list + same unsent boxes = same code number, so the PC refuses it if it was already received
-  const key = state.lid + '|' + rows.join(''); let h = 7;
+  const items = state.rows.filter(r => r.qty > 0).map(r => ({id: r.id, ref: r.ref, name: r.name, ym: r.ym || '', qty: r.qty, t0: T0 + minOf(r.t0 || r.t) * 60000}));
+  const enc = encRows(items);
+  const key = state.lid + '|' + enc.join(''); let h = 7;
   for (let i = 0; i < key.length; i++) h = (h * 131 + key.charCodeAt(i)) % 999983;
-  const sess = String(h).padStart(6, '0');
+  const all = enc.join(''); let h1 = 7, h2 = 11;
+  for (let i = 0; i < all.length; i++) { const c = all.charCodeAt(i); h1 = (h1 * 131 + c) % 2147483647; h2 = (h2 * 257 + c) % 1000000007; }
+  // the fingerprint carries this list's own number, so the same boxes counted again later (a new list) are never refused
+  return {sess: String(h).padStart(6, '0'), sig: h1 + '-' + h2 + '-' + all.length + '-' + state.lid, enc, items, boxes: items.reduce((s, r) => s + r.qty, 0)};
+}
+function chunks(snap) {
   const groups = []; let cur = '';
-  for (const r of rows) { if (cur.length + r.length > 850 && cur) { groups.push(cur); cur = ''; } cur += r; }
+  for (const r of snap.enc) { if (cur.length + r.length > 850 && cur) { groups.push(cur); cur = ''; } cur += r; }
   if (cur) groups.push(cur);
   const n = groups.length;
-  return groups.map((g, i) => { const body = '91' + sess + String(i + 1).padStart(2, '0') + String(n).padStart(2, '0') + g; return body + check(body); });
+  return groups.map((g, i) => { const body = '91' + snap.sess + String(i + 1).padStart(2, '0') + String(n).padStart(2, '0') + g; return body + check(body); });
 }
+const pendQty = id => { const p = state.pend; if (!p) return 0; const x = p.items.find(i => i.id === id); return x ? x.qty : 0; };
+// take the sent boxes off this phone (boxes added after pressing Send stay)
+function done(snap, msg) {
+  for (const s of snap.items) { const r = state.rows.find(x => x.id === s.id); if (r) r.qty = Math.round((r.qty - s.qty) * 100) / 100; }
+  state.rows = state.rows.filter(r => r.qty > 0);
+  if (state.pend && state.pend.sess === snap.sess) state.pend = null;
+  state.lid = newLid(); save(); render();
+  if (state.rows.length) msg += ' Boxes added after you tapped Send are still here.';
+  toast(msg); st('xSt', msg, 'ok');
+}
+
+/* straight to the shared list */
+let CFG = null;
+try { CFG = JSON.parse(localStorage.getItem('expscan.cfg') || 'null'); } catch (e) {}
+(function readLink() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  if (p.get('u') && p.get('k')) {
+    CFG = {u: p.get('u'), k: p.get('k'), b: p.get('b') || 'rass1'};
+    try { localStorage.setItem('expscan.cfg', JSON.stringify(CFG)); } catch (e) {}
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+})();
+const direct = () => !!(CFG && CFG.u && CFG.k);
+const apiUrl = () => /^https?:/.test(CFG.u) ? CFG.u : 'https://script.google.com/macros/s/' + CFG.u + '/exec';
+const bx = n => n + (n === 1 ? ' box' : ' boxes');
+let posting = false;
+async function post() {
+  const p = state.pend; if (!p || posting || !direct()) return; posting = true;
+  st('xSt', 'Sending ' + bx(p.boxes) + '…');
+  try {
+    let j;
+    try {
+      const r = await fetch(apiUrl(), {method: 'POST', body: JSON.stringify({k: CFG.k, a: 'receive', sess: p.sess, sig: p.sig, pc: 'Phone', branch: CFG.b || 'rass1',
+        rows: p.items.map(i => ({ref: i.ref, name: i.name, ym: i.ym, qty: i.qty, t0: i.t0}))})});
+      j = await r.json();
+    } catch (e) { j = null; }
+    if (!j) { st('xSt', 'No internet. The list stays on this phone and will be sent by itself when the internet is back.', 'err'); return; }
+    if (!j.ok) { st('xSt', j.err === 'key' ? 'This phone has an old link. Ask for the new link, then send again.' : 'Not sent (' + j.err + '). Try again.', 'err'); return; }
+    done(p, j.dup ? 'This list was already in the shared list. Cleared from this phone.' : 'Sent ' + bx(p.boxes) + ' to the shared list. Cleared from this phone.');
+  } finally { posting = false; }
+}
+$('sendS').onclick = () => {
+  if (state.pend) { post(); return; }
+  if (!state.rows.length) { st('xSt', 'The count is empty.', 'err'); return; }
+  const s = snapshot(); if (!s.items.length) { st('xSt', 'The count is empty.', 'err'); return; }
+  state.pend = s; save(); render(); post();
+};
+addEventListener('online', () => post());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) post(); });
+setInterval(() => { if (state.pend && !document.hidden) post(); }, 30000);
+$('shB').onclick = () => {
+  const link = location.origin + location.pathname + '#u=' + encodeURIComponent(CFG.u) + '&k=' + encodeURIComponent(CFG.k) + (CFG.b && CFG.b !== 'rass1' ? '&b=' + encodeURIComponent(CFG.b) : '');
+  try { bwipjs.toCanvas($('shC'), {bcid: 'qrcode', text: link, scale: 6, padding: 4, backgroundcolor: 'FFFFFF'}); } catch (e) { st('xSt', 'Could not draw the link code. Reload and try again.', 'err'); return; }
+  $('sh').classList.remove('hide');
+};
+$('shX').onclick = () => $('sh').classList.add('hide');
+function showMode() {
+  $('sendS').classList.toggle('hide', !direct()); $('shB').classList.toggle('hide', !direct());
+  $('send').textContent = direct() ? 'Send by codes' : 'Send to PC';
+  $('send').className = direct() ? 'btn s' : 'btn p';
+  st('cfgSt', direct() ? 'Send puts the list straight into the shared list. "Send by codes" is for when there is no internet.' : '');
+}
+
+/* codes for the PC scanner */
+let tx = [], txI = 0, txSnap = null;
 function drawTx() {
   $('txT').textContent = 'Code ' + (txI + 1) + ' of ' + tx.length;
   try { bwipjs.toCanvas($('txC'), {bcid: 'datamatrix', text: tx[txI], scale: 6, padding: 4, backgroundcolor: 'FFFFFF'}); }
@@ -587,29 +671,30 @@ function drawTx() {
   $('txP').textContent = txI === tx.length - 1 ? 'Last code. Scan it. When the PC shows "Received", tap the blue button to clear this phone.' : 'Turn your screen brightness up, then scan this code with the pharmacy scanner.';
 }
 $('send').onclick = () => {
-  if (!state.rows.length) { st('xSt', 'The count is empty.', 'err'); return; }
+  if (!state.rows.length && !state.pend) { st('xSt', 'The count is empty.', 'err'); return; }
   if (!window.bwipjs) { st('xSt', 'The code maker did not load. Check the internet and reload.', 'err'); return; }
-  tx = buildChunks();
-  if (!tx.length) { st('xSt', 'Everything on this phone was already sent to the PC.', 'ok'); return; }
-  txSnap = state.rows.map(r => ({id: r.id, qty: r.qty})); txI = 0; $('tx').classList.remove('hide'); drawTx();
+  // a list already waiting to go to the shared list is shown with the same number, so it can never land twice
+  txSnap = state.pend || snapshot();
+  tx = chunks(txSnap);
+  if (!tx.length) { st('xSt', 'Nothing to send.', 'ok'); return; }
+  txI = 0; $('tx').classList.remove('hide'); drawTx();
 };
 $('txPrev').onclick = () => { if (txI > 0) { txI--; drawTx(); } };
 $('txClose').onclick = () => $('tx').classList.add('hide');
 $('txNext').onclick = async () => {
   if (txI < tx.length - 1) { txI++; drawTx(); return; }
   $('tx').classList.add('hide');
-  const ids = new Set(txSnap.map(s => s.id));
-  state.rows = state.rows.filter(r => !ids.has(r.id)); state.lid = newLid(); save(); render();
-  toast('Sent to the PC and cleared from this phone.'); st('xSt', 'Sent to the PC and cleared from this phone.', 'ok');
+  done(txSnap, 'Sent to the PC and cleared from this phone.');
 };
 $('clr').onclick = async () => {
   if (!state.rows.length) return;
-  if (await ask('Clear the whole count on this phone? Send it to the PC first if you need it.', 'Clear all')) { state.rows = []; state.lid = newLid(); save(); render(); st('xSt', 'Count cleared.'); }
+  if (await ask('Clear the whole count on this phone? Send it first if you need it.', 'Clear all')) { state.rows = []; state.pend = null; state.lid = newLid(); save(); render(); st('xSt', 'Count cleared.'); }
 };
 
 /* ---------- start ---------- */
 function start(data) {
-  load(data); render(); loadItems();
+  load(data); render(); loadItems(); showMode();
+  if (state.pend) { st('xSt', bx(state.pend.boxes) + ' waiting to be sent.', 'err'); post(); }
   setTimeout(() => { getWorker().catch(() => {}); }, 2500);
 }
 start({});

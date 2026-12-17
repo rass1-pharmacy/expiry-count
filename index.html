@@ -27,7 +27,7 @@ h1{margin:0;font-size:32px;line-height:1.05;font-weight:600}
 header p{margin:6px 0 0;opacity:.85;font-size:14px}
 .tot{text-align:right;margin-inline-start:auto;font-size:14px;line-height:1.3}.tot b{display:block;font-size:28px;font-weight:600}
 </style>
-<header><div class="in"><div><h1>Expiry count</h1><p>RASS1 · Scan the barcode, then the expiry date · v5</p></div><div class="tot"><b id="tBox">0</b>boxes in <span id="tItems">0</span> items</div></div></header>
+<header><div class="in"><div><h1>Expiry count</h1><p>RASS1 · Scan the barcode, then the expiry date · v6</p></div><div class="tot"><b id="tBox">0</b>boxes in <span id="tItems">0</span> items</div></div></header>
 
 <style>
 main{max-width:640px;margin:auto;padding:12px 16px 40px;display:grid;gap:14px}
@@ -134,7 +134,7 @@ textarea{width:100%;height:160px;font:13px/1.4 ui-monospace,monospace;direction:
 <canvas id="txC"></canvas>
 <p id="txP">Turn your screen brightness up, then scan this code with the pharmacy scanner.</p>
 <div class="row"><button class="btn" id="txPrev" type="button">Back</button><button class="btn p" id="txNext" type="button">Next code</button></div>
-<div class="row"><button class="btn s" id="txClose" type="button">Close</button></div>
+<div class="row"><button class="btn s" id="txClose" type="button">Close (PC did not receive)</button></div>
 </div>
 <style>
 .cam{position:fixed;inset:0;background:#000;z-index:30;display:flex;flex-direction:column}
@@ -583,8 +583,8 @@ function drawTx() {
   try { bwipjs.toCanvas($('txC'), {bcid: 'datamatrix', text: tx[txI], scale: 6, padding: 4, backgroundcolor: 'FFFFFF'}); }
   catch (e) { $('txP').textContent = 'Could not draw the code. Reload the page and try again.'; return; }
   $('txPrev').disabled = txI === 0;
-  $('txNext').textContent = txI === tx.length - 1 ? 'Finished' : 'Next code';
-  $('txP').textContent = txI === tx.length - 1 ? 'Last code. Scan it, then tap Finished.' : 'Turn your screen brightness up, then scan this code with the pharmacy scanner.';
+  $('txNext').textContent = txI === tx.length - 1 ? 'PC shows Received: clear list' : 'Next code';
+  $('txP').textContent = txI === tx.length - 1 ? 'Last code. Scan it. When the PC shows "Received", tap the blue button to clear this phone.' : 'Turn your screen brightness up, then scan this code with the pharmacy scanner.';
 }
 $('send').onclick = () => {
   if (!state.rows.length) { st('xSt', 'The count is empty.', 'err'); return; }
@@ -598,11 +598,9 @@ $('txClose').onclick = () => $('tx').classList.add('hide');
 $('txNext').onclick = async () => {
   if (txI < tx.length - 1) { txI++; drawTx(); return; }
   $('tx').classList.add('hide');
-  if (!(await ask('Did the PC show "Received"?', 'Yes, received'))) { st('xSt', 'Not marked as sent. If the PC did receive it, sending again will be refused by the PC, so nothing is counted twice.'); return; }
-  for (const s of txSnap) { const r = state.rows.find(x => x.id === s.id); if (r) r.sent = Math.max(r.sent || 0, s.qty); }
-  save(); render();
-  if (await ask('Sent. Clear this phone\'s list now? If you keep it, only boxes you add later will be sent next time.', 'Clear list')) { state.rows = []; state.lid = newLid(); save(); render(); st('xSt', 'Sent and cleared.', 'ok'); }
-  else st('xSt', 'Sent. The list stays on this phone, marked as sent.', 'ok');
+  const ids = new Set(txSnap.map(s => s.id));
+  state.rows = state.rows.filter(r => !ids.has(r.id)); state.lid = newLid(); save(); render();
+  toast('Sent to the PC and cleared from this phone.'); st('xSt', 'Sent to the PC and cleared from this phone.', 'ok');
 };
 $('clr').onclick = async () => {
   if (!state.rows.length) return;

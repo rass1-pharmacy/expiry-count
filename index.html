@@ -30,7 +30,7 @@ header p{margin:6px 0 0;opacity:.85;font-size:14px}
 .it.sent{opacity:.85}
 .lang{display:block;margin:0 0 6px auto;background:rgb(255 255 255/.15);color:#fff;border:1px solid rgb(255 255 255/.5);border-radius:999px;padding:6px 14px;font:inherit;font-weight:600;cursor:pointer}.tot b{display:block;font-size:28px;font-weight:600}
 </style>
-<header><div class="in"><div><h1>Expiry count</h1><p>RASS1 · Scan the barcode, then the expiry date · v10</p></div><div class="tot"><button type="button" id="lang" class="lang">বাংলা</button><b id="tBox">0</b>boxes in <span id="tItems">0</span> items</div></div></header>
+<header><div class="in"><div><h1>Expiry count</h1><p>RASS1 · Scan the barcode, then the expiry date · v11</p></div><div class="tot"><button type="button" id="lang" class="lang">বাংলা</button><b id="tBox">0</b>boxes in <span id="tItems">0</span> items</div></div></header>
 
 <style>
 main{max-width:640px;margin:auto;padding:12px 16px 40px;display:grid;gap:14px}
@@ -203,7 +203,7 @@ function st(id, msg, cls) { const e = $(id); e.textContent = msg || ''; e.classN
 /* ---------- Bengali (বাংলা) ---------- */
 let LANG = 'en'; try { LANG = localStorage.getItem('expscan.lang') === 'bn' ? 'bn' : 'en'; } catch (e) {}
 const BN = {
-  'Expiry count': 'মেয়াদ গণনা', 'RASS1 · Scan the barcode, then the expiry date · v10': 'RASS1 · প্রথমে বারকোড, তারপর মেয়াদের তারিখ স্ক্যান করুন · v9',
+  'Expiry count': 'মেয়াদ গণনা', 'RASS1 · Scan the barcode, then the expiry date · v11': 'RASS1 · প্রথমে বারকোড, তারপর মেয়াদের তারিখ স্ক্যান করুন · v9',
   'boxes in': 'বক্স,', 'items': 'আইটেম', 'Item': 'আইটেম', 'Expiry date': 'মেয়াদের তারিখ', 'Count list': 'গণনার তালিকা',
   'Scan barcode': 'বারকোড স্ক্যান', 'Photo': 'ছবি', 'Or type the barcode, item code or part of the name': 'অথবা বারকোড, আইটেম কোড বা নামের অংশ লিখুন',
   'Barcode scanner': 'বারকোড স্ক্যানার', 'Not in the item list. Type its name (optional)': 'তালিকায় নেই। নাম লিখুন (ঐচ্ছিক)',
@@ -246,9 +246,9 @@ const BN = {
   'This exact box was already scanned (same serial). Not counted again.': 'এই বক্সটি আগেই স্ক্যান করা হয়েছে (একই সিরিয়াল)। আবার গণনা হয়নি।',
   'This phone has an old link. Ask for the new link, then send again.': 'এই ফোনে পুরোনো লিংক আছে। নতুন লিংক চেয়ে নিয়ে আবার পাঠান।',
   'Wait for the item list to finish loading.': 'আইটেম তালিকা লোড শেষ হওয়া পর্যন্ত অপেক্ষা করুন।',
-  'RASS1 · Scan the barcode, then the expiry date · v10': 'RASS1 · প্রথমে বারকোড, তারপর মেয়াদের তারিখ স্ক্যান করুন · v10',
+  'RASS1 · Scan the barcode, then the expiry date · v11': 'RASS1 · প্রথমে বারকোড, তারপর মেয়াদের তারিখ স্ক্যান করুন · v11',
   'Sent from this phone today': 'আজ এই ফোন থেকে পাঠানো', 'Sent ✓': 'পাঠানো ✓', 'Undone': 'বাতিল করা হয়েছে', 'Undo': 'বাতিল করুন', 'Undone.': 'বাতিল করা হয়েছে।',
-  'Send now': 'এখনই পাঠান', 'Sent to the shared list ✓': 'শেয়ার করা তালিকায় পাঠানো হয়েছে ✓',
+  'Send now': 'এখনই পাঠান', 'Each box goes to the shared list as soon as you add it. Without internet it waits on this phone and goes by itself later.': 'যোগ করার সাথে সাথেই প্রতিটি বক্স শেয়ার করা তালিকায় চলে যায়। ইন্টারনেট না থাকলে এটি ফোনে অপেক্ষা করে এবং পরে নিজে থেকেই চলে যায়।', 'Sent to the shared list ✓': 'শেয়ার করা তালিকায় পাঠানো হয়েছে ✓',
   'Could not undo. Check the internet and try again.': 'বাতিল করা যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।',
   'Each box goes to the shared list as soon as you add it. "Send by codes" is for when there is no internet.': 'যোগ করার সাথে সাথেই প্রতিটি বক্স শেয়ার করা তালিকায় চলে যায়। ইন্টারনেট না থাকলে "কোড দিয়ে পাঠান" ব্যবহার করুন।',
   'Open this page in Chrome (or Safari), not inside WhatsApp, so your count is never lost.': 'এই পেজটি হোয়াটসঅ্যাপের ভেতরে নয়, Chrome (বা Safari)-এ খুলুন, যাতে আপনার গণনা কখনো হারিয়ে না যায়।'
@@ -787,6 +787,8 @@ function renderSent() {
 /* straight to the shared list */
 let CFG = null;
 try { CFG = JSON.parse(localStorage.getItem('expscan.cfg') || 'null'); } catch (e) {}
+// every phone sends to the RASS1 shared list, even when opened from the plain link
+if (!CFG || !CFG.u || !CFG.k) CFG = {u: 'AKfycbzEGVey8YERKGi0O9Gmo2gyGudW9oKo3GQUXsjcso4V38ZJ45_3hyal5seHtQ34hJig-A', k: '564d68ca2c0845419dfdf00b3e5c0ac2', b: 'rass1'};
 (function readLink() {
   const p = new URLSearchParams(location.hash.slice(1));
   if (p.get('u') && p.get('k')) {
@@ -833,9 +835,8 @@ $('shX').onclick = () => $('sh').classList.add('hide');
 function showMode() {
   $('sendS').classList.toggle('hide', !direct()); $('shB').classList.toggle('hide', !direct());
   $('sendS').textContent = 'Send now'; $('clr').classList.toggle('hide', direct());
-  $('send').textContent = direct() ? 'Send by codes' : 'Send to PC';
-  $('send').className = direct() ? 'btn s' : 'btn p';
-  st('cfgSt', direct() ? 'Each box goes to the shared list as soon as you add it. "Send by codes" is for when there is no internet.' : '');
+  $('send').classList.add('hide');   // everything goes online now, no codes for the PC
+  st('cfgSt', 'Each box goes to the shared list as soon as you add it. Without internet it waits on this phone and goes by itself later.');
 }
 
 /* codes for the PC scanner */

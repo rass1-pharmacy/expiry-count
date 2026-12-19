@@ -26,9 +26,11 @@ header .in{max-width:640px;margin:auto;display:flex;gap:12px;align-items:flex-en
 h1{margin:0;font-size:32px;line-height:1.05;font-weight:600}
 header p{margin:6px 0 0;opacity:.85;font-size:14px}
 .tot{text-align:right;margin-inline-start:auto;font-size:14px;line-height:1.3}
+.warn{background:#fff4e5;color:#8a4b00;border:1px solid #f5c98a;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:14px;font-weight:600}
+.it.sent{opacity:.85}
 .lang{display:block;margin:0 0 6px auto;background:rgb(255 255 255/.15);color:#fff;border:1px solid rgb(255 255 255/.5);border-radius:999px;padding:6px 14px;font:inherit;font-weight:600;cursor:pointer}.tot b{display:block;font-size:28px;font-weight:600}
 </style>
-<header><div class="in"><div><h1>Expiry count</h1><p>RASS1 · Scan the barcode, then the expiry date · v9</p></div><div class="tot"><button type="button" id="lang" class="lang">বাংলা</button><b id="tBox">0</b>boxes in <span id="tItems">0</span> items</div></div></header>
+<header><div class="in"><div><h1>Expiry count</h1><p>RASS1 · Scan the barcode, then the expiry date · v10</p></div><div class="tot"><button type="button" id="lang" class="lang">বাংলা</button><b id="tBox">0</b>boxes in <span id="tItems">0</span> items</div></div></header>
 
 <style>
 main{max-width:640px;margin:auto;padding:12px 16px 40px;display:grid;gap:14px}
@@ -111,6 +113,7 @@ textarea{width:100%;height:160px;font:13px/1.4 ui-monospace,monospace;direction:
 .toast{position:fixed;bottom:16px;left:16px;right:16px;max-width:600px;margin:auto;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:10px;font-size:14px;z-index:10}
 </style>
 <section id="s3">
+<div class="warn hide" id="inApp">Open this page in Chrome (or Safari), not inside WhatsApp, so your count is never lost.</div>
 <h2><i>3</i>Count list</h2>
 <div class="row" style="margin-bottom:10px">
 <button class="btn p hide" id="sendS" type="button">Send</button>
@@ -121,6 +124,7 @@ textarea{width:100%;height:160px;font:13px/1.4 ui-monospace,monospace;direction:
 <p class="st" id="cfgSt" style="margin-top:0"></p>
 <p class="st" id="xSt"></p>
 <div class="list" id="list"><p class="empty">No boxes yet.</p></div>
+<div id="sentW" class="hide"><h2 style="margin-top:14px">Sent from this phone today</h2><div class="list" id="sentL"></div></div>
 </section>
 </main>
 <div class="dlg hide" id="dlg"><div><p id="dlgT"></p><textarea id="dlgX" class="hide" readonly></textarea><div class="row"><button class="btn p" id="dlgY" type="button">Yes</button><button class="btn" id="dlgN" type="button">Cancel</button></div></div></div>
@@ -199,7 +203,7 @@ function st(id, msg, cls) { const e = $(id); e.textContent = msg || ''; e.classN
 /* ---------- Bengali (বাংলা) ---------- */
 let LANG = 'en'; try { LANG = localStorage.getItem('expscan.lang') === 'bn' ? 'bn' : 'en'; } catch (e) {}
 const BN = {
-  'Expiry count': 'মেয়াদ গণনা', 'RASS1 · Scan the barcode, then the expiry date · v9': 'RASS1 · প্রথমে বারকোড, তারপর মেয়াদের তারিখ স্ক্যান করুন · v9',
+  'Expiry count': 'মেয়াদ গণনা', 'RASS1 · Scan the barcode, then the expiry date · v10': 'RASS1 · প্রথমে বারকোড, তারপর মেয়াদের তারিখ স্ক্যান করুন · v9',
   'boxes in': 'বক্স,', 'items': 'আইটেম', 'Item': 'আইটেম', 'Expiry date': 'মেয়াদের তারিখ', 'Count list': 'গণনার তালিকা',
   'Scan barcode': 'বারকোড স্ক্যান', 'Photo': 'ছবি', 'Or type the barcode, item code or part of the name': 'অথবা বারকোড, আইটেম কোড বা নামের অংশ লিখুন',
   'Barcode scanner': 'বারকোড স্ক্যানার', 'Not in the item list. Type its name (optional)': 'তালিকায় নেই। নাম লিখুন (ঐচ্ছিক)',
@@ -241,7 +245,13 @@ const BN = {
   'This exact box is already counted.': 'এই বক্সটি আগেই গণনা করা হয়েছে।',
   'This exact box was already scanned (same serial). Not counted again.': 'এই বক্সটি আগেই স্ক্যান করা হয়েছে (একই সিরিয়াল)। আবার গণনা হয়নি।',
   'This phone has an old link. Ask for the new link, then send again.': 'এই ফোনে পুরোনো লিংক আছে। নতুন লিংক চেয়ে নিয়ে আবার পাঠান।',
-  'Wait for the item list to finish loading.': 'আইটেম তালিকা লোড শেষ হওয়া পর্যন্ত অপেক্ষা করুন।'
+  'Wait for the item list to finish loading.': 'আইটেম তালিকা লোড শেষ হওয়া পর্যন্ত অপেক্ষা করুন।',
+  'RASS1 · Scan the barcode, then the expiry date · v10': 'RASS1 · প্রথমে বারকোড, তারপর মেয়াদের তারিখ স্ক্যান করুন · v10',
+  'Sent from this phone today': 'আজ এই ফোন থেকে পাঠানো', 'Sent ✓': 'পাঠানো ✓', 'Undone': 'বাতিল করা হয়েছে', 'Undo': 'বাতিল করুন', 'Undone.': 'বাতিল করা হয়েছে।',
+  'Send now': 'এখনই পাঠান', 'Sent to the shared list ✓': 'শেয়ার করা তালিকায় পাঠানো হয়েছে ✓',
+  'Could not undo. Check the internet and try again.': 'বাতিল করা যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।',
+  'Each box goes to the shared list as soon as you add it. "Send by codes" is for when there is no internet.': 'যোগ করার সাথে সাথেই প্রতিটি বক্স শেয়ার করা তালিকায় চলে যায়। ইন্টারনেট না থাকলে "কোড দিয়ে পাঠান" ব্যবহার করুন।',
+  'Open this page in Chrome (or Safari), not inside WhatsApp, so your count is never lost.': 'এই পেজটি হোয়াটসঅ্যাপের ভেতরে নয়, Chrome (বা Safari)-এ খুলুন, যাতে আপনার গণনা কখনো হারিয়ে না যায়।'
 };
 const BN_STILL = ' "পাঠান" চাপার পরে যোগ করা বক্সগুলো এখনও এখানে আছে।';
 const bnPart = p => { let x = p.match(/^(\S+) box(?:es)? in the shared list(?: \(counted (.+)\))?$/); if (x) return 'শেয়ার করা তালিকায় ' + x[1] + 'টি বক্স' + (x[2] ? ' (গণনা: ' + x[2] + ')' : '');
@@ -266,7 +276,8 @@ const BNP = [
   [/^Code (\d+) of (\d+)$/, x => 'কোড ' + x[1] + ' / ' + x[2]],
   [/^Waiting to send (\S+) of (\S+)$/, x => x[2] + 'টির মধ্যে ' + x[1] + 'টি পাঠানোর অপেক্ষায়'],
   [/^Text: ([\s\S]*)$/, x => 'লেখা: ' + x[1]],
-  [/^Text read: ([\s\S]*)$/, x => 'পড়া লেখা: ' + x[1]]
+  [/^Text read: ([\s\S]*)$/, x => 'পড়া লেখা: ' + x[1]],
+  [/^Undo ([\s\S]+) \(([^()]+)\), (\S+) box(?:es)?\? It will be taken off the shared list\.$/, x => x[1] + ' (' + x[2] + '), ' + x[3] + 'টি বক্স বাতিল করবেন? এটি শেয়ার করা তালিকা থেকে সরানো হবে।']
 ];
 function T(s) {
   if (LANG !== 'bn' || !s) return s;
@@ -649,13 +660,16 @@ $('add').onclick = async () => {
   cur = null; $('sel').classList.add('hide'); setDate(0, 0, ''); $('read').classList.add('hide'); $('raw').textContent = ''; $('qty').value = 1;
   st('aSt', ''); st('dSt', 'Get close so the date fills the photo, in good light.'); st('bSt', 'Ready for the next item.');
   refresh(); $('s1').scrollIntoView({behavior: 'smooth', block: 'start'});
+  autoSend();
 };
 function render() {
   const rows = state.rows.slice().sort((a, b) => (b.t || 0) - (a.t || 0));
-  $('tBox').textContent = state.rows.reduce((a, r) => a + r.qty, 0);
-  $('tItems').textContent = new Set(state.rows.map(r => r.ref)).size;
+  const st0 = direct() ? sentToday() : [];
+  $('tBox').textContent = Math.round((state.rows.reduce((a, r) => a + r.qty, 0) + st0.reduce((a, r) => a + r.qty, 0)) * 100) / 100;
+  $('tItems').textContent = new Set(state.rows.map(r => r.ref).concat(st0.map(r => r.ref))).size;
+  renderSent();
   const L = $('list'); L.innerHTML = '';
-  if (!rows.length) { L.innerHTML = '<p class="empty">No boxes yet.</p>'; return; }
+  if (!rows.length) { L.innerHTML = direct() ? '' : '<p class="empty">No boxes yet.</p>'; return; }
   for (const r of rows) {
     const d = document.createElement('div'); d.className = 'it';
     const n = document.createElement('div'); n.className = 'n'; n.textContent = r.name;
@@ -726,9 +740,48 @@ function done(snap, msg) {
   for (const s of snap.items) { const r = state.rows.find(x => x.id === s.id); if (r) { r.qty = Math.round((r.qty - s.qty) * 100) / 100; if (r.sn && r.sn.length) state.sentSn = (state.sentSn || []).concat(r.sn).slice(-5000); } }
   state.rows = state.rows.filter(r => r.qty > 0);
   if (state.pend && state.pend.sess === snap.sess) state.pend = null;
+  const now = Date.now();
+  state.sentLog = (state.sentLog || []).concat(snap.items.map(s => ({ref: s.ref, name: s.name, ym: s.ym, qty: s.qty, t: now}))).slice(-400);
   state.lid = newLid(); save(); render();
+  if (direct()) { st('xSt', msg, 'ok'); if (state.rows.length) setTimeout(autoSend, 300); return; }
   if (state.rows.length) msg += ' Boxes added after you tapped Send are still here.';
   toast(msg); st('xSt', msg, 'ok');
+}
+// with the shared list, every box goes out as soon as it is added, so nothing waits on the phone
+function autoSend() {
+  if (!direct() || state.pend) return;
+  const s = snapshot(); if (!s.items.length) return;
+  state.pend = s; save(); render(); post();
+}
+const today0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const sentToday = () => (state.sentLog || []).filter(x => x.t >= today0() && !x.u);
+function renderSent() {
+  const L = $('sentL'); if (!L) return; L.innerHTML = '';
+  const items = (state.sentLog || []).filter(x => x.t >= today0()).slice().reverse().slice(0, 60);
+  $('sentW').classList.toggle('hide', !direct() || !items.length);
+  for (const x of items) {
+    const d = document.createElement('div'); d.className = 'it sent';
+    const n = document.createElement('div'); n.className = 'n'; n.textContent = x.name;
+    const c = document.createElement('div'); c.className = 'c'; const q = document.createElement('span'); q.textContent = x.qty; c.append(q);
+    const m = document.createElement('div'); m.className = 'm';
+    const em = document.createElement('em'); em.textContent = ymText(x.ym); const tm = new Date(x.t);
+    m.append(x.ref + ' · ', em, ' · ' + pad(tm.getHours()) + ':' + pad(tm.getMinutes()));
+    const t = document.createElement('span'); t.className = 'tag'; t.textContent = x.u ? 'Undone' : 'Sent ✓'; m.append(t);
+    d.append(n, c, m);
+    if (!x.u && Date.now() - x.t < 30 * 60000) {
+      const u = document.createElement('button'); u.type = 'button'; u.className = 'del'; u.textContent = 'Undo';
+      u.onclick = async () => {
+        if (!await ask('Undo ' + x.name + ' (' + ymText(x.ym) + '), ' + bx(x.qty) + '? It will be taken off the shared list.', 'Undo')) return;
+        u.disabled = true;
+        let j = null;
+        try { const r = await fetch(apiUrl(), {method: 'POST', body: JSON.stringify({k: CFG.k, a: 'edit', ref: x.ref, ym: x.ym, delta: -x.qty, pc: 'Phone'})}); j = await r.json(); } catch (e) {}
+        if (!j || !j.ok) { u.disabled = false; st('xSt', 'Could not undo. Check the internet and try again.', 'err'); return; }
+        x.u = true; if (j.rows) setShared(j.rows); save(); render(); st('xSt', 'Undone.', 'ok');
+      };
+      d.append(u);
+    }
+    L.append(d);
+  }
 }
 
 /* straight to the shared list */
@@ -759,7 +812,7 @@ async function post() {
     if (!j) { st('xSt', 'No internet. The list stays on this phone and will be sent by itself when the internet is back.', 'err'); return; }
     if (!j.ok) { st('xSt', j.err === 'key' ? 'This phone has an old link. Ask for the new link, then send again.' : 'Not sent (' + j.err + '). Try again.', 'err'); return; }
     if (j.rows) setShared(j.rows);
-    done(p, j.dup ? 'This list was already in the shared list. Cleared from this phone.' : 'Sent ' + bx(p.boxes) + ' to the shared list. Cleared from this phone.');
+    done(p, j.dup ? 'This list was already in the shared list. Cleared from this phone.' : (direct() ? 'Sent to the shared list ✓' : 'Sent ' + bx(p.boxes) + ' to the shared list. Cleared from this phone.'));
   } finally { posting = false; }
 }
 $('sendS').onclick = () => {
@@ -779,9 +832,10 @@ $('shB').onclick = () => {
 $('shX').onclick = () => $('sh').classList.add('hide');
 function showMode() {
   $('sendS').classList.toggle('hide', !direct()); $('shB').classList.toggle('hide', !direct());
+  $('sendS').textContent = 'Send now'; $('clr').classList.toggle('hide', direct());
   $('send').textContent = direct() ? 'Send by codes' : 'Send to PC';
   $('send').className = direct() ? 'btn s' : 'btn p';
-  st('cfgSt', direct() ? 'Send puts the list straight into the shared list. "Send by codes" is for when there is no internet.' : '');
+  st('cfgSt', direct() ? 'Each box goes to the shared list as soon as you add it. "Send by codes" is for when there is no internet.' : '');
 }
 
 /* codes for the PC scanner */
@@ -818,7 +872,9 @@ $('clr').onclick = async () => {
 /* ---------- start ---------- */
 function start(data) {
   load(data); render(); loadItems(); showMode(); loadShared(true);
-  if (state.pend) { st('xSt', bx(state.pend.boxes) + ' waiting to be sent.', 'err'); post(); }
+  if (state.pend) { st('xSt', bx(state.pend.boxes) + ' waiting to be sent.', 'err'); post(); } else autoSend();
+  if (/WhatsApp|FBAN|FBAV|Instagram|Snapchat|Line\/|TikTok|; wv\)/i.test(navigator.userAgent)) $('inApp').classList.remove('hide');
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
   setTimeout(() => { getWorker().catch(() => {}); }, 2500);
 }
 start({});
